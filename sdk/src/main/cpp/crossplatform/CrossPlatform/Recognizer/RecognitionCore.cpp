@@ -511,7 +511,10 @@ cv::Mat CRecognitionCore::CaptureView()
             size_t bufferLen = 720 * 1280 * 3 / 2 ;
             uint8_t *uPlane, *vPlane;
             void* imgBuffer = malloc(bufferLen);
-            
+            if (imgBuffer == nullptr) {
+                return normalizedMat;
+            }
+
             memcpy(imgBuffer, frameStorage->GetYMat(), _bufferSizeY);
             
             size_t planeWidth = 360;

@@ -49,8 +49,15 @@ const string CCaffeNeuralNetwork::GetName()
 
 bool CCaffeNeuralNetwork::Predict(const shared_ptr<INeuralNetworkDatumList>& datumList, shared_ptr<INeuralNetworkResultList>& resultList)
 {
+    if (!_isDeployed || _caffeNet == nullptr) {
+        return false;
+    }
+
     shared_ptr<CCaffeDatumList> datumImplPtr = dynamic_pointer_cast<CCaffeDatumList>(datumList);
-    
+    if (datumImplPtr == nullptr) {
+        return false;
+    }
+
     vector<cv::Mat> blobs = datumImplPtr->GetBlobs();
     
     caffe::Blob<float> *inputBlob = _caffeNet->input_blobs()[0];

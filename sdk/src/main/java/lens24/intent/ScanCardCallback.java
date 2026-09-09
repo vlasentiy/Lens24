@@ -43,8 +43,15 @@ public final class ScanCardCallback {
             return result -> {
                 String tag = ScanCardCallback.class.getSimpleName();
                 if (result.getResultCode() == Activity.RESULT_OK && onSuccess != null) {
-                    assert result.getData() != null;
+                    if (result.getData() == null) {
+                        if (onError != null) onError.onError();
+                        return;
+                    }
                     Card card = result.getData().getParcelableExtra(ScanCardIntent.RESULT_CARD_DATA);
+                    if (card == null) {
+                        if (onError != null) onError.onError();
+                        return;
+                    }
                     Log.i(tag, "Card info: " + card.toString());
                     byte[] cardImage = result.getData().getByteArrayExtra(ScanCardIntent.RESULT_CARD_IMAGE);
                     if (cardImage != null) {

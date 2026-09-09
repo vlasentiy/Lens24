@@ -18,7 +18,7 @@ class CRecognitionCoreDelegate : public IRecognitionCoreDelegate/* , public enab
 public:
     
     CRecognitionCoreDelegate();
-    ~CRecognitionCoreDelegate() {};
+    ~CRecognitionCoreDelegate();
     
 public:
     

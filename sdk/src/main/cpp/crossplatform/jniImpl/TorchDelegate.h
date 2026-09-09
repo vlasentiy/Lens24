@@ -16,7 +16,7 @@ class CTorchDelegate : public ITorchDelegate/* , public enable_shared_from_this<
 public:
     
     CTorchDelegate();
-    ~CTorchDelegate() {};
+    ~CTorchDelegate();
     
 public:
     

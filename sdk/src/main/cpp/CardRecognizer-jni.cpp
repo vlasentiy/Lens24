@@ -53,15 +53,30 @@ extern "C" {
         }
 
         FILE *dstFile = fopen(path.c_str(), "wb");
-        if (dstFile) {
-            char buffer[32768];
-            int len;
-            while ((len = gzread(srcFile, buffer, sizeof(buffer))) > 0) {
-                fwrite(buffer, 1, len, dstFile);
-            }
-            fclose(dstFile);
+        if (!dstFile) {
+            gzclose(srcFile);
+            return;
         }
+
+        bool success = true;
+        char buffer[32768];
+        int len;
+        while ((len = gzread(srcFile, buffer, sizeof(buffer))) > 0) {
+            if (fwrite(buffer, 1, len, dstFile) != (size_t)len) {
+                success = false;
+                break;
+            }
+        }
+        if (len < 0) {
+            success = false;
+        }
+
+        fclose(dstFile);
         gzclose(srcFile);
+
+        if (!success) {
+            remove(path.c_str());
+        }
     }
 
     static jboolean GetJStringContent(JNIEnv *AEnv, jstring AStr, std::string &ARes) {

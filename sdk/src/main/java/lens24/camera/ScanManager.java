@@ -30,7 +30,7 @@ public final class ScanManager {
     private static final boolean DBG = Constants.DEBUG;
     private static final String TAG = "ScanManager";
 
-    private static SurfaceHolder sSurfaceHolder;
+    private SurfaceHolder mSurfaceHolder;
 
     private final @RecognitionConstants.RecognitionMode int mRecognitionMode;
 
@@ -90,12 +90,8 @@ public final class ScanManager {
         sh.addCallback(new SurfaceHolder.Callback() {
             @Override
             public void surfaceCreated(SurfaceHolder holder) {
-                if (DBG) Log.d(TAG, "SurfaceView  surfaceCreated holder=" + holder + " (static=" + sSurfaceHolder + ")");
-                if (sSurfaceHolder != null) {
-                    throw new RuntimeException("sSurfaceHolder is already set");
-                }
-
-                sSurfaceHolder = holder;
+                if (DBG) Log.d(TAG, "SurfaceView surfaceCreated holder=" + holder);
+                mSurfaceHolder = holder;
 
                 if (mRenderThread != null) {
                     // Normal case -- render thread is running, tell it about the new surface.
@@ -135,7 +131,7 @@ public final class ScanManager {
                     rh.sendSurfaceDestroyed();
                 }
                 if (DBG) Log.d(TAG, "SurfaceView surfaceDestroyed holder=" + holder);
-                sSurfaceHolder = null;
+                mSurfaceHolder = null;
             }
         });
 
@@ -150,9 +146,9 @@ public final class ScanManager {
         mRenderThread.waitUntilReady();
 
         RenderThread.RenderHandler rh = mRenderThread.getHandler();
-        if (sSurfaceHolder != null) {
+        if (mSurfaceHolder != null) {
             if (DBG) Log.d(TAG, "Sending previous surface");
-            rh.sendSurfaceAvailable(sSurfaceHolder, false);
+            rh.sendSurfaceAvailable(mSurfaceHolder, false);
         } else {
             if (DBG) Log.d(TAG, "No previous surface");
         }

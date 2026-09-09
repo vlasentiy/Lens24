@@ -49,7 +49,7 @@ public class CardDetectionStateView extends View {
     private static final int LEFT_EDGE = RecognitionConstants.DETECTED_BORDER_LEFT;
     private static final int RIGHT_EDGE = RecognitionConstants.DETECTED_BORDER_RIGHT;
 
-    private static int mainColor;
+    private int mMainColor;
 
     private volatile int mDetectionState;
 
@@ -103,6 +103,7 @@ public class CardDetectionStateView extends View {
         mDisplayDensity = density;
 
         mCardFrame = new CardRectCoordsMapper();
+        mMainColor = ContextCompat.getColor(context, R.color.lens24_primary_color);
 
         int mBackgroundDrawableColor = context.getResources().getColor(R.color.lens24_card_shadow_color);
 
@@ -143,7 +144,7 @@ public class CardDetectionStateView extends View {
     }
 
     public void setMainColor(Context context, int color) {
-        mainColor = color;
+        mMainColor = color;
         initCornerDrawables(context);
         initLineDrawables(context);
     }
@@ -178,7 +179,7 @@ public class CardDetectionStateView extends View {
     }
 
     private void initCornerDrawables(Context context) {
-        Drawable topLeftCorner = getTintedDrawable(context, R.drawable.lens24_ic_top_left_rounded_corner, mainColor);
+        Drawable topLeftCorner = getTintedDrawable(context, R.drawable.lens24_ic_top_left_rounded_corner, mMainColor);
         Matrix m = new Matrix();
 
         Bitmap bitmap = drawableToBitmap(topLeftCorner);
@@ -204,7 +205,7 @@ public class CardDetectionStateView extends View {
     private void initLineDrawables(Context context) {
         GradientDrawable gd = new GradientDrawable();
         gd.setShape(GradientDrawable.RECTANGLE);
-        gd.setColor(mainColor);
+        gd.setColor(mMainColor);
         gd.setSize(2, 2);
 
         Matrix m = new Matrix();

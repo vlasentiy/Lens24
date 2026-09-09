@@ -317,6 +317,10 @@ bool CNumberRecognizer::CheckSum(const shared_ptr<INeuralNetworkResultList>& res
         shared_ptr<INeuralNetworkResult> result = *it;
         number.push_back(result->GetMaxIndex());
     }
+
+    if (number.size() < 2) {
+        return false;
+    }
     
     if (number[0] != 5 && number[0] != 4 && number[0] != 2) {
         return false;

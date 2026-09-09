@@ -251,6 +251,10 @@ public final class RenderThread extends Thread {
             mWindowSurface.release();
             mWindowSurface = null;
         }
+        if (mCameraTexture != null) {
+            mCameraTexture.release();
+            mCameraTexture = null;
+        }
         if (mTexProgram != null) {
             mTexProgram.release();
             mTexProgram = null;

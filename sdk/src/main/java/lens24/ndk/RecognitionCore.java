@@ -55,7 +55,7 @@ public final class RecognitionCore {
 
     public static boolean isInitialized() {
         synchronized (RecognitionCore.class) {
-            return sInstance != null;
+            return sInstance != null && !(sImpl instanceof RecognitionCoreDummy);
         }
     }
 

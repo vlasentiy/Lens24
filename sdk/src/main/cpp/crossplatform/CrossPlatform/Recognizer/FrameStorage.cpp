@@ -28,6 +28,15 @@ CFrameStorage::CFrameStorage() : _grayOrientation(Lens24RecognizerOrientationUnk
     
     _bufferSizeUV = bufferHeightUV * bytesPerRowUV;
     _bufferUV = malloc(_bufferSizeUV);
+
+    if (_bufferY == nullptr || _bufferUV == nullptr) {
+        free(_bufferY);
+        free(_bufferUV);
+        _bufferY = nullptr;
+        _bufferUV = nullptr;
+        _bufferSizeY = 0;
+        _bufferSizeUV = 0;
+    }
 }
 
 CFrameStorage::~CFrameStorage()
@@ -67,6 +76,10 @@ bool CFrameStorage::NormalizeMatrix(const Mat& matrix, const vector<ParametricLi
 
 void CFrameStorage::SetRawY(const void* rawY, const void* rawUV, const vector<ParametricLine>& edges, Lens24RecognizerOrientation orientation)
 {
+    if (_bufferY == nullptr || _bufferUV == nullptr || rawY == nullptr || rawUV == nullptr) {
+        return;
+    }
+
     memcpy(_bufferY, rawY, _bufferSizeY);
     memcpy(_bufferUV, rawUV, _bufferSizeUV);
     _edges.clear();

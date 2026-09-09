@@ -8,6 +8,7 @@
 
 #include "ITorchDelegate.h"
 #include "TorchDelegate.h"
+#include "JniHelpers.h"
 
 bool ITorchDelegate::GetInstance(shared_ptr<ITorchDelegate> &torchDelegate, void* platformDelegate/* = NULL*/)
 {
@@ -19,25 +20,37 @@ CTorchDelegate::CTorchDelegate(void *env)
 {
     JNIEnv *jenv = (JNIEnv*)env;
     jenv->GetJavaVM(&_jvm);
+    _clazz = nullptr;
 
     jclass tmp = jenv->FindClass("lens24/ndk/RecognitionCoreNdk");
-    _clazz = (jclass)jenv->NewGlobalRef(tmp);
+    if (tmp != nullptr) {
+        _clazz = (jclass)jenv->NewGlobalRef(tmp);
+        jenv->DeleteLocalRef(tmp);
+        _method = jenv->GetStaticMethodID(_clazz, "onTorchStatusChanged", "(Z)V");
+    }
 
-    _method = jenv->GetStaticMethodID(_clazz, "onTorchStatusChanged", "(Z)V");
+    ClearJniException(jenv);
+}
+
+CTorchDelegate::~CTorchDelegate()
+{
+    DeleteGlobalRef(_jvm, reinterpret_cast<jobject>(_clazz));
+    _clazz = nullptr;
 }
 
 void CTorchDelegate::TorchStatusDidChange(bool status)
 {
-    JNIEnv* jenv;
-    int is_self_attached = 0;
-    if (_jvm->GetEnv(reinterpret_cast<void**>(&jenv), JNI_VERSION_1_6) != JNI_OK) {
-        _jvm->AttachCurrentThread(&jenv, NULL);
-        _jvm->GetEnv(reinterpret_cast<void**>(&jenv), JNI_VERSION_1_6);
-        is_self_attached = 1;
+    bool needDetach = false;
+    JNIEnv* jenv = AttachCurrentThreadIfNeeded(_jvm, needDetach);
+    if (jenv == nullptr || _clazz == nullptr || _method == nullptr) {
+        return;
     }
 
-    jenv->CallStaticVoidMethod(_clazz, _method, status );
+    jenv->CallStaticVoidMethod(_clazz, _method, status);
+    ClearJniException(jenv);
 
-    if (is_self_attached) _jvm->DetachCurrentThread();
+    if (needDetach) {
+        _jvm->DetachCurrentThread();
+    }
 }
 

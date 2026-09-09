@@ -265,16 +265,18 @@ shared_ptr<INeuralNetworkResultList> CNameRecognizer::Process(cv::Mat& matrix, v
                             non++;
                         }
 
-                        resultStr += alphabet[charIdx];
-
-                
-                        resultStr0 += "  " + alphabet[charIdx] + "  ";
+                        if (charIdx >= 0 && charIdx < (int)alphabet.size()) {
+                            resultStr += alphabet[charIdx];
+                            resultStr0 += "  " + alphabet[charIdx] + "  ";
+                        }
                         
                         int secondIndex;
                         float probabilityDiff;
 
                         resultItem->GetSecondValue(secondIndex, probabilityDiff);
-                        resultStr1 += "  " + alphabet[secondIndex] + "  ";
+                        if (secondIndex >= 0 && secondIndex < (int)alphabet.size()) {
+                            resultStr1 += "  " + alphabet[secondIndex] + "  ";
+                        }
                         
                         resultStrProb0 << fixed << setprecision(2) << resultItem->GetMaxProbability();
                         resultStrProb0 << ";";

@@ -109,6 +109,12 @@ public class ScanCardFragment extends Fragment {
         mCameraPreviewLayout = root.findViewById(R.id.card_recognition_view);
         mMainContent = root.findViewById(R.id.lens24_main_content);
 
+        int mainColor = mRequest.getMainColor();
+        if (mainColor == 0) {
+            mainColor = ContextCompat.getColor(requireContext(), R.color.lens24_primary_color);
+        }
+        mCameraPreviewLayout.setMainColor(mainColor);
+
         initView(root);
         showMainContent();
 
