@@ -16,14 +16,15 @@
         tools:visibility="visible">
 
         <include
-            android:id="@+id/lens24_include"
-            layout="@layout/lens24_include_card_detection_layout"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
+                android:id="@+id/lens24_include"
+                layout="@layout/lens24_include_card_detection_layout"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent"
+                />
 
         <androidx.appcompat.widget.Toolbar
             android:id="@+id/lens24_toolbar"

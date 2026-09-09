@@ -5,6 +5,7 @@ import androidx.annotation.RestrictTo;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import lens24.ndk.RecognitionConstants.RecognitionMode;
 import lens24.ndk.RecognitionCore;
 
 @RestrictTo(RestrictTo.Scope.LIBRARY)
@@ -18,23 +19,23 @@ public final class RecognitionCoreUtils {
     public static boolean isRecognitionCoreDeployRequired(Context context) {
         //noinspection RedundantIfStatement
         if (!RecognitionAvailabilityChecker.isDeviceHasCamera(context)
-                || RecognitionCore.isInitialized()) {
+                || RecognitionCore.isDeployed()) {
             return false;
         }
         return true;
     }
 
-    public static void deployRecognitionCoreSync(Context context) {
+    public static void deployRecognitionCoreSync(Context context, @RecognitionMode int mode) {
         if (!isRecognitionCoreDeployRequired(context)) return;
 
         try {
-            RecognitionCore.deploy(context);
+            RecognitionCore.deploy(context, mode);
         } catch (Throwable e) {
             // IGNORE
         }
     }
 
-    public static void startDeployRecognitionCore(Context context) {
+    public static void startDeployRecognitionCore(Context context, @RecognitionMode int mode) {
         if (!RecognitionCoreUtils.isRecognitionCoreDeployRequired(context)) return;
         if (deployRecognitionCoreActive.get()) return;
         final Context appContext = context.getApplicationContext();
@@ -44,7 +45,7 @@ public final class RecognitionCoreUtils {
                 super.run();
                 if (deployRecognitionCoreActive.compareAndSet(false, true)) {
                     try {
-                        RecognitionCore.deploy(appContext);
+                        RecognitionCore.deploy(appContext, mode);
                     } catch (Throwable e) {
                         // IGNORE
                     }

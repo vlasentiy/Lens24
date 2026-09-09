@@ -53,12 +53,6 @@ final class RecognitionCoreNdk implements RecognitionCoreImpl {
         nativeInit();
         mAppContext = appContext.getApplicationContext();
 
-        try {
-            deploy();
-        } catch (IOException e) {
-            Log.e("CardRecognizerCore", "initialization failed", e);
-        }
-
         mMainThreadHandler = new Handler(Looper.getMainLooper(), msg -> {
             switch (msg.what) {
                 case MESSAGE_RESULT_RECEIVED:
@@ -112,10 +106,12 @@ final class RecognitionCoreNdk implements RecognitionCoreImpl {
         }
     }
 
-    public void deploy() throws IOException {
+    public void deploy(@RecognitionMode int mode) throws IOException {
+        nativeSetRecognitionMode(mode);
+
         NeuroDataHelper dataHelper = new NeuroDataHelper(mAppContext);
         dataHelper.unpackAssets();
-        nativeSetDataPath(dataHelper.getDataBasePath().getAbsolutePath());
+        nativeSetDataPath(dataHelper.getDataBasePath().getAbsolutePath(), mode);
         nativeDeploy();
     }
 
@@ -244,7 +240,7 @@ final class RecognitionCoreNdk implements RecognitionCoreImpl {
 
     static native void nativeDestroy();
 
-    native void nativeSetDataPath(String path);
+    native void nativeSetDataPath(String path, @RecognitionMode int recognitionMode);
 
     native void nativeDeploy();
 

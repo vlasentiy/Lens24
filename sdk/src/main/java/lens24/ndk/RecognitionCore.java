@@ -15,25 +15,24 @@ public final class RecognitionCore {
 
     private static volatile RecognitionCore sInstance;
 
+    private static volatile boolean sDeployed;
+
     private static volatile RecognitionCoreImpl sImpl = new RecognitionCoreDummy();
 
     public static RecognitionCore getInstance(Context context) {
-        try {
-            deploy(context);
-        } catch (IOException | UnsatisfiedLinkError e) {
-            Log.e("RecognitionCore", "initialization failed", e);
-        }
+        ensureNativeInitialized(context);
         return sInstance;
     }
 
-    public static void deploy(Context context) throws IOException, UnsatisfiedLinkError {
+    private static void ensureNativeInitialized(Context context) {
         if (sInstance == null) {
             synchronized (RecognitionCore.class) {
                 if (sInstance == null) {
                     try {
                         RecognitionCoreNdk ndkImpl = RecognitionCoreNdk.getInstance(context.getApplicationContext());
-                        ndkImpl.deploy();
                         sImpl = ndkImpl;
+                    } catch (UnsatisfiedLinkError e) {
+                        Log.e("RecognitionCore", "initialization failed", e);
                     } finally {
                         sInstance = new RecognitionCore();
                     }
@@ -42,9 +41,27 @@ public final class RecognitionCore {
         }
     }
 
+    public static void deploy(Context context, @RecognitionConstants.RecognitionMode int mode)
+            throws IOException, UnsatisfiedLinkError {
+        ensureNativeInitialized(context);
+        synchronized (RecognitionCore.class) {
+            if (sDeployed) return;
+            if (sImpl instanceof RecognitionCoreNdk) {
+                ((RecognitionCoreNdk) sImpl).deploy(mode);
+                sDeployed = true;
+            }
+        }
+    }
+
     public static boolean isInitialized() {
         synchronized (RecognitionCore.class) {
             return sInstance != null;
+        }
+    }
+
+    public static boolean isDeployed() {
+        synchronized (RecognitionCore.class) {
+            return sDeployed;
         }
     }
 

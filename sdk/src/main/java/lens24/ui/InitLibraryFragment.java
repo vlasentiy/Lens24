@@ -24,6 +24,7 @@ import lens24.camera.RecognitionUnavailableException;
 import lens24.camera.widget.CameraPreviewLayout;
 import lens24.intent.ScanCardIntent;
 import lens24.ndk.RecognitionCore;
+import lens24.ndk.RecognitionModeBuilder;
 import lens24.sdk.R;
 import lens24.ui.views.ProgressBarIndeterminate;
 
@@ -171,9 +172,12 @@ public final class InitLibraryFragment extends Fragment {
         @SuppressLint("StaticFieldLeak")
         private final Context appContext;
 
+        private final int mRecognitionMode;
+
         DeployCoreTask(InitLibraryFragment parent) {
             this.fragmentRef = new WeakReference<>(parent);
             this.appContext = parent.getContext().getApplicationContext();
+            this.mRecognitionMode = RecognitionModeBuilder.fromScanCardRequest(parent.mScanCardRequest);
         }
 
         @Override
@@ -183,7 +187,7 @@ public final class InitLibraryFragment extends Fragment {
                 if (checkResult.isFailed()) {
                     throw new RecognitionUnavailableException();
                 }
-                RecognitionCoreUtils.deployRecognitionCoreSync(appContext);
+                RecognitionCoreUtils.deployRecognitionCoreSync(appContext, mRecognitionMode);
                 if (!RecognitionCore.getInstance(appContext).isDeviceSupported()) {
                     throw new RecognitionUnavailableException();
                 }

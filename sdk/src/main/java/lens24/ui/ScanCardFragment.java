@@ -40,14 +40,11 @@ import lens24.camera.ScanManager;
 import lens24.camera.widget.CameraPreviewLayout;
 import lens24.intent.Card;
 import lens24.intent.ScanCardIntent;
+import lens24.ndk.RecognitionModeBuilder;
 import lens24.ndk.RecognitionResult;
 import lens24.sdk.R;
 import lens24.utils.Constants;
 
-import static lens24.ndk.RecognitionConstants.RECOGNIZER_MODE_DATE;
-import static lens24.ndk.RecognitionConstants.RECOGNIZER_MODE_GRAB_CARD_IMAGE;
-import static lens24.ndk.RecognitionConstants.RECOGNIZER_MODE_NAME;
-import static lens24.ndk.RecognitionConstants.RECOGNIZER_MODE_NUMBER;
 
 @RestrictTo(RestrictTo.Scope.LIBRARY)
 public class ScanCardFragment extends Fragment {
@@ -132,10 +129,7 @@ public class ScanCardFragment extends Fragment {
     @Override
     public void onActivityCreated(@Nullable Bundle savedInstanceState) {
         super.onActivityCreated(savedInstanceState);
-        int recognitionMode = RECOGNIZER_MODE_NUMBER;
-        if (mRequest.isScanCardHolderEnabled()) recognitionMode |= RECOGNIZER_MODE_NAME;
-        if (mRequest.isScanExpirationDateEnabled()) recognitionMode |= RECOGNIZER_MODE_DATE;
-        if (mRequest.isGrabCardImageEnabled()) recognitionMode |= RECOGNIZER_MODE_GRAB_CARD_IMAGE;
+        int recognitionMode = RecognitionModeBuilder.fromScanCardRequest(mRequest);
         mScanManager = new ScanManager(recognitionMode, getActivity(), mCameraPreviewLayout, new ScanManager.Callbacks() {
 
             private byte[] mLastCardImage = null;

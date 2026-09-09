@@ -124,51 +124,57 @@ extern "C" {
 
     JNIEXPORT void JNICALL
     Java_lens24_ndk_RecognitionCoreNdk_nativeSetDataPath(JNIEnv *env, jobject instance,
-                                                                   jstring path_) {
+                                                                   jstring path_, jint recognitionMode) {
         std::string stdPath;
 
         if (!GetJStringContent(env, path_, stdPath)) return;
 
         stdPath += "/";
 
-        UnzipFile(stdPath + "NumberRecognition/NumberRecognition.caffemodel");
-        g_core->SetPathNumberRecognitionStruct(stdPath + "NumberRecognition/NumberRecognition.prototxt");
-        g_core->SetPathNumberRecognitionModel(stdPath + "NumberRecognition/NumberRecognition.caffemodel");
+        if (recognitionMode & Lens24RecognizerModeNumber) {
+            UnzipFile(stdPath + "NumberRecognition/NumberRecognition.caffemodel");
+            g_core->SetPathNumberRecognitionStruct(stdPath + "NumberRecognition/NumberRecognition.prototxt");
+            g_core->SetPathNumberRecognitionModel(stdPath + "NumberRecognition/NumberRecognition.caffemodel");
 
-        UnzipFile(stdPath + "NumberLocalization/loc_x.caffemodel");
-        g_core->SetPathNumberLocalizationXModel(stdPath + "NumberLocalization/loc_x.caffemodel");
-        g_core->SetPathNumberLocalizationXStruct(stdPath + "NumberLocalization/loc_x.prototxt");
+            UnzipFile(stdPath + "NumberLocalization/loc_x.caffemodel");
+            g_core->SetPathNumberLocalizationXModel(stdPath + "NumberLocalization/loc_x.caffemodel");
+            g_core->SetPathNumberLocalizationXStruct(stdPath + "NumberLocalization/loc_x.prototxt");
 
-        UnzipFile(stdPath + "NumberLocalization/loc_y.caffemodel");
-        g_core->SetPathNumberLocalizationYModel(stdPath + "NumberLocalization/loc_y.caffemodel");
-        g_core->SetPathNumberLocalizationYStruct(stdPath + "NumberLocalization/loc_y.prototxt");
+            UnzipFile(stdPath + "NumberLocalization/loc_y.caffemodel");
+            g_core->SetPathNumberLocalizationYModel(stdPath + "NumberLocalization/loc_y.caffemodel");
+            g_core->SetPathNumberLocalizationYStruct(stdPath + "NumberLocalization/loc_y.prototxt");
+        }
 
-        UnzipFile(stdPath + "DateRecognition/DateRecognition.caffemodel");
-        g_core->SetPathDateRecognitionModel(stdPath + "DateRecognition/DateRecognition.caffemodel");
-        g_core->SetPathDateRecognitionStruct(stdPath + "DateRecognition/DateRecognition.prototxt");
+        if (recognitionMode & Lens24RecognizerModeDate) {
+            UnzipFile(stdPath + "DateRecognition/DateRecognition.caffemodel");
+            g_core->SetPathDateRecognitionModel(stdPath + "DateRecognition/DateRecognition.caffemodel");
+            g_core->SetPathDateRecognitionStruct(stdPath + "DateRecognition/DateRecognition.prototxt");
 
-        UnzipFile(stdPath + "DateLocalization/DateLocalizationL0.caffemodel");
-        g_core->SetPathDateLocalization0Model(stdPath + "DateLocalization/DateLocalizationL0.caffemodel");
-        g_core->SetPathDateLocalization0Struct(stdPath + "DateLocalization/DateLocalizationL0.prototxt");
+            UnzipFile(stdPath + "DateLocalization/DateLocalizationL0.caffemodel");
+            g_core->SetPathDateLocalization0Model(stdPath + "DateLocalization/DateLocalizationL0.caffemodel");
+            g_core->SetPathDateLocalization0Struct(stdPath + "DateLocalization/DateLocalizationL0.prototxt");
 
-        UnzipFile(stdPath + "DateLocalization/DateLocalizationL1.caffemodel");
-        g_core->SetPathDateLocalization1Model(stdPath + "DateLocalization/DateLocalizationL1.caffemodel");
-        g_core->SetPathDateLocalization1Struct(stdPath + "DateLocalization/DateLocalizationL1.prototxt");
+            UnzipFile(stdPath + "DateLocalization/DateLocalizationL1.caffemodel");
+            g_core->SetPathDateLocalization1Model(stdPath + "DateLocalization/DateLocalizationL1.caffemodel");
+            g_core->SetPathDateLocalization1Struct(stdPath + "DateLocalization/DateLocalizationL1.prototxt");
 
-        UnzipFile(stdPath + "DateLocalization/cascade_date.xml");
-        g_core->SetPathDateLocalizationViola(stdPath + "DateLocalization/cascade_date.xml");
+            UnzipFile(stdPath + "DateLocalization/cascade_date.xml");
+            g_core->SetPathDateLocalizationViola(stdPath + "DateLocalization/cascade_date.xml");
+        }
 
-        UnzipFile(stdPath + "NameLocalization/NameLocalizationX.caffemodel");
-        g_core->SetPathNameLocalizationXModel(stdPath + "NameLocalization/NameLocalizationX.caffemodel");
-        g_core->SetPathNameLocalizationXStruct(stdPath + "NameLocalization/NameLocalizationX.prototxt");
+        if (recognitionMode & Lens24RecognizerModeName) {
+            UnzipFile(stdPath + "NameLocalization/NameLocalizationX.caffemodel");
+            g_core->SetPathNameLocalizationXModel(stdPath + "NameLocalization/NameLocalizationX.caffemodel");
+            g_core->SetPathNameLocalizationXStruct(stdPath + "NameLocalization/NameLocalizationX.prototxt");
 
-        UnzipFile(stdPath + "NameLocalization/cascade_name.xml");
-        g_core->SetPathNameYLocalizationViola(stdPath + "NameLocalization/cascade_name.xml");
+            UnzipFile(stdPath + "NameLocalization/cascade_name.xml");
+            g_core->SetPathNameYLocalizationViola(stdPath + "NameLocalization/cascade_name.xml");
 
-        UnzipFile(stdPath + "NameRecognition/NameSpaceCharRecognition.caffemodel");
-        g_core->SetPathNameSpaceCharModel(stdPath + "NameRecognition/NameSpaceCharRecognition.caffemodel");
-        g_core->SetPathNameSpaceCharStruct(stdPath + "NameRecognition/NameSpaceCharRecognition.prototxt");
-        g_core->SetPathNameListTxt(stdPath + "NameRecognition/names.txt");
+            UnzipFile(stdPath + "NameRecognition/NameSpaceCharRecognition.caffemodel");
+            g_core->SetPathNameSpaceCharModel(stdPath + "NameRecognition/NameSpaceCharRecognition.caffemodel");
+            g_core->SetPathNameSpaceCharStruct(stdPath + "NameRecognition/NameSpaceCharRecognition.prototxt");
+            g_core->SetPathNameListTxt(stdPath + "NameRecognition/names.txt");
+        }
     }
 
     JNIEXPORT void JNICALL
@@ -181,10 +187,6 @@ extern "C" {
         ITorchDelegate::GetInstance(torchDelegate, env);
 
         IRecognitionCore::GetInstance(g_core, coreDelegate, torchDelegate);
-
-        g_core->SetRecognitionMode((Lens24RecognizerMode) (Lens24RecognizerModeNumber
-                                                           | Lens24RecognizerModeName
-                                                           | Lens24RecognizerModeDate));
     }
 
     JNIEXPORT void JNICALL
