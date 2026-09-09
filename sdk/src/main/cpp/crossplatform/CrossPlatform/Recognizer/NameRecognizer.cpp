@@ -98,6 +98,10 @@ bool CNameRecognizer::Deploy()
             _namesDict.str(fileContents);
         }
         
+        if (!_localizationXNeuralNetwork || !_spaceCharNeuralNetwork) {
+            return false;
+        }
+
         return _localizationXNeuralNetwork->IsDeployed() &&
                 _spaceCharNeuralNetwork->IsDeployed() && cascadeFlag && _pathNameDictPath.length() > 0;
     }
@@ -177,6 +181,10 @@ shared_ptr<INeuralNetworkResultList> CNameRecognizer::Process(cv::Mat& matrix, v
                         bestPeak = result.second;
                         bestModelDist = modelDist;
                     }
+                }
+
+                if (bestIndex < 0 || bestIndex >= (int)xCoord.size()) {
+                    return nullptr;
                 }
 
                 cv::Rect doubleRect = cv::Rect(cvRound(xCoord[bestIndex]), 2, 44, 28);

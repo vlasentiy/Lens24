@@ -60,7 +60,7 @@ final class RecognitionCoreNdk implements RecognitionCoreImpl {
     private DisplayConfiguration mDisplayConfiguration = new DisplayConfigurationImpl();
 
     @Nullable
-    private RecognitionStatusListener mStatusListener;
+    private volatile RecognitionStatusListener mStatusListener;
 
     @Nullable
     private TorchStatusListenerHandler mTorchStatusListener;
@@ -149,7 +149,7 @@ final class RecognitionCoreNdk implements RecognitionCoreImpl {
                 mTorchStatusListener = null;
             }
             if (listener != null) {
-                mTorchStatusListener = new TorchStatusListenerHandler(Looper.myLooper(), listener);
+                mTorchStatusListener = new TorchStatusListenerHandler(Looper.getMainLooper(), listener);
             }
         }
     }
@@ -165,7 +165,7 @@ final class RecognitionCoreNdk implements RecognitionCoreImpl {
     }
 
     public Rect getCardFrameRect() {
-        return mCardFrameRect;
+        return new Rect(mCardFrameRect);
     }
 
     @DetectedBorderFlags

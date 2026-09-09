@@ -48,8 +48,9 @@ public final class RecognitionCoreUtils {
                         RecognitionCore.deploy(appContext, mode);
                     } catch (Throwable e) {
                         // IGNORE
+                    } finally {
+                        deployRecognitionCoreActive.set(false);
                     }
-                    deployRecognitionCoreActive.set(true);
                 }
             }
         }.start();

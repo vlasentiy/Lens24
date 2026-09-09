@@ -82,7 +82,11 @@ bool CDateRecognizer::Deploy()
         _dateRecognitionNeuralNetwork = factory->CreateNeuralNetwork("", _pathDateRecognitionStruct, _pathDateRecognitionModel);
         _dateLocalizationNeuralNetworkL1 = factory->CreateNeuralNetwork("", _pathDateLocalization1Struct, _pathDateLocalization1Model);
         _dateLocalizationNeuralNetworkL0 = factory->CreateNeuralNetwork("", _pathDateLocalization0Struct, _pathDateLocalization0Model);
-        
+
+        if (!_dateRecognitionNeuralNetwork || !_dateLocalizationNeuralNetworkL1 || !_dateLocalizationNeuralNetworkL0) {
+            return false;
+        }
+
         return _dateRecognitionNeuralNetwork->IsDeployed() && _dateLocalizationNeuralNetworkL1->IsDeployed() && _dateLocalizationNeuralNetworkL0->IsDeployed() && cascadeFlag && _pathDateLocalizationViola.length() > 0;
     }
     

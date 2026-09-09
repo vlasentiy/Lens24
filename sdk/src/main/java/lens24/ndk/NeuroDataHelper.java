@@ -35,7 +35,7 @@ final class NeuroDataHelper {
     private void unpackFileOrDir(String assetsPath) throws IOException {
         String[] assets;
         assets = mAssetManager.list(Constants.MODEL_DIR + assetsPath);
-        if (assets.length == 0) {
+        if (assets == null || assets.length == 0) {
             copyAssetToCacheDir(assetsPath);
         } else {
             File dir = getDstPath(assetsPath);
@@ -52,27 +52,17 @@ final class NeuroDataHelper {
     private void copyAssetToCacheDir(final String assetsPath) throws IOException {
         File f = getDstPath(assetsPath);
 
-        OutputStream os = null;
-        try (InputStream is = mAssetManager.open(Constants.MODEL_DIR + assetsPath)) {
-            int fileSize = is.available();
-            if (f.length() != fileSize) {
-                if (DBG) Log.d(TAG, "copyAssetToCacheDir() rewrite file " + assetsPath);
-                os = new FileOutputStream(f, false);
-                byte[] buffer = new byte[1024];
-                int len;
-                while ((len = is.read(buffer)) > 0) {
-                    os.write(buffer, 0, len);
-                }
-            }
-        } finally {
-            // IGNORE
-            try {
-                if (os != null) {
-                    os.flush();
-                    os.close();
-                }
-            } catch (IOException ioe) {
-                // IGNORE
+        if (f.exists() && f.length() > 0) {
+            return;
+        }
+
+        try (InputStream is = mAssetManager.open(Constants.MODEL_DIR + assetsPath);
+             OutputStream os = new FileOutputStream(f, false)) {
+            if (DBG) Log.d(TAG, "copyAssetToCacheDir() rewrite file " + assetsPath);
+            byte[] buffer = new byte[1024];
+            int len;
+            while ((len = is.read(buffer)) > 0) {
+                os.write(buffer, 0, len);
             }
         }
     }

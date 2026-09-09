@@ -43,6 +43,7 @@ import lens24.intent.ScanCardIntent;
 import lens24.ndk.RecognitionModeBuilder;
 import lens24.ndk.RecognitionResult;
 import lens24.sdk.R;
+import lens24.utils.CardUtils;
 import lens24.utils.Constants;
 
 
@@ -156,13 +157,7 @@ public class ScanCardFragment extends Fragment {
                     if (mRequest.isVibrationEnabled()) vibrate();
                 }
                 if (result.isFinal()) {
-                    String date;
-                    if (TextUtils.isEmpty(result.getDate())) {
-                        date = null;
-                    } else {
-                        assert result.getDate() != null;
-                        date = result.getDate().substring(0, 2) + '/' + result.getDate().substring(2);
-                    }
+                    String date = CardUtils.formatExpiryDate(result.getDate());
 
                     Card card = new Card(result.getNumber(), result.getName(), date);
                     byte[] cardImage = mLastCardImage;

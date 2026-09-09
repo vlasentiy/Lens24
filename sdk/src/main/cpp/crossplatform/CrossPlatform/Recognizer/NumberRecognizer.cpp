@@ -87,7 +87,11 @@ bool CNumberRecognizer::Deploy()
         _localizationNeuralNetworkY = factory->CreateNeuralNetwork("", _pathNumberLocalizationYStruct, _pathNumberLocalizationYModel);
         
         _localizationNeuralNetworkX = factory->CreateNeuralNetwork("", _pathNumberLocalizationXStruct, _pathNumberLocalizationXModel);
-        
+
+        if (!_recognitionNeuralNetwork || !_localizationNeuralNetworkY || !_localizationNeuralNetworkX) {
+            return false;
+        }
+
         return _localizationNeuralNetworkY->IsDeployed() &&
                 _localizationNeuralNetworkX->IsDeployed() && _recognitionNeuralNetwork->IsDeployed();
     }

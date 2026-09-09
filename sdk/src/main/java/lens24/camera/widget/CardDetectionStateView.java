@@ -391,12 +391,7 @@ public class CardDetectionStateView extends View {
             mRecognitionResultCardNumber = null;
         }
 
-        if (!TextUtils.isEmpty(result.getDate())) {
-            assert result.getDate() != null;
-            mRecognitionResultDate = result.getDate().substring(0, 2) + '/' + result.getDate().substring(2);
-        } else {
-            mRecognitionResultDate = null;
-        }
+        mRecognitionResultDate = CardUtils.formatExpiryDate(result.getDate());
 
         mRecognitionResultHolder = result.getName();
 

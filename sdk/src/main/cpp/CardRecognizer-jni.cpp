@@ -71,9 +71,12 @@ extern "C" {
             return JNI_FALSE;
         }
 
-        const char *s = AEnv->GetStringUTFChars(AStr,NULL);
-        ARes=s;
-        AEnv->ReleaseStringUTFChars(AStr,s);
+        const char *s = AEnv->GetStringUTFChars(AStr, NULL);
+        if (s == nullptr) {
+            return JNI_FALSE;
+        }
+        ARes = s;
+        AEnv->ReleaseStringUTFChars(AStr, s);
         return JNI_TRUE;
     }
 
@@ -128,6 +131,7 @@ extern "C" {
         std::string stdPath;
 
         if (!GetJStringContent(env, path_, stdPath)) return;
+        if (g_core == nullptr) return;
 
         stdPath += "/";
 
@@ -193,12 +197,14 @@ extern "C" {
     Java_lens24_ndk_RecognitionCoreNdk_nativeSetRecognitionMode(JNIEnv *env,
                                                                                       jobject instance,
                                                                                       jint recognitionMode) {
+        if (g_core == nullptr) return;
         g_core->SetRecognitionMode((Lens24RecognizerMode)recognitionMode);
     }
 
     JNIEXPORT void JNICALL
     Java_lens24_ndk_RecognitionCoreNdk_nativeDeploy(JNIEnv *env,
                                                                        jobject instance) {
+        if (g_core == nullptr) return;
         g_core->Deploy();
     }
 
@@ -206,6 +212,7 @@ extern "C" {
     Java_lens24_ndk_RecognitionCoreNdk_nativeSetOrientation(JNIEnv *env,
                                                                             jobject instance,
                                                                             jint cardRectOrientation) {
+        if (g_core == nullptr) return;
         LOGI("nativeSetOrientation() orientation: %s", woOrientationName(getFromJOrientation(cardRectOrientation)));
         g_core->SetOrientation(getFromJOrientation(cardRectOrientation));
     }
@@ -217,6 +224,7 @@ extern "C" {
                                                                          jint frameHeight,
                                                                          jint captureAreaWidth,
                                                                          jobject dstRect) {
+        if (g_core == nullptr) return;
         LOGI("nativeCalcWorkingArea() size: %ux%u, width: %u", frameWidth, frameHeight, captureAreaWidth);
         Rect rect = g_core->CalcWorkingArea(cv::Size(frameWidth, frameHeight), captureAreaWidth);
         setRect(env, rect, dstRect);
@@ -232,12 +240,14 @@ extern "C" {
     JNIEXPORT void JNICALL
     Java_lens24_ndk_RecognitionCoreNdk_nativeResetResult(JNIEnv *env,
                                                                          jobject instance) {
+        if (g_core == nullptr) return;
         g_core->ResetResult();
     }
 
     JNIEXPORT void JNICALL
     Java_lens24_ndk_RecognitionCoreNdk_nativeSetIdle(JNIEnv *env, jobject instance,
                                                                      jboolean idle) {
+        if (g_core == nullptr) return;
         g_core->SetIdle(idle);
 
     }
@@ -245,6 +255,7 @@ extern "C" {
     JNIEXPORT jboolean JNICALL
     Java_lens24_ndk_RecognitionCoreNdk_nativeIsIdle(JNIEnv *env,
                                                                     jobject instance) {
+        if (g_core == nullptr) return JNI_FALSE;
         return (jboolean) g_core->IsIdle();
     }
 
@@ -252,6 +263,7 @@ extern "C" {
     Java_lens24_ndk_RecognitionCoreNdk_nativeSetTorchStatus(JNIEnv *env,
                                                                             jobject instance,
                                                                             jboolean isTurnedOn) {
+        if (g_core == nullptr) return;
         g_core->SetTorchStatus(isTurnedOn);
     }
 
@@ -266,6 +278,9 @@ extern "C" {
 
         DetectedLineFlags lineFlags = DetectedLineNoneFlag;
         uint8_t *buffer = (uint8_t *)env->GetByteArrayElements(buffer_, NULL);
+        if (buffer == nullptr) {
+            return (jint) lineFlags;
+        }
 
         size_t src_wh = (size_t) (src_width * src_height);
 

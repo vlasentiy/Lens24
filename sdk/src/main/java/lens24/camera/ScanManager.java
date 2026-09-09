@@ -285,7 +285,9 @@ public final class ScanManager {
     void onRenderThreadError(Throwable e) {
         // XXX
         if (DBG) Log.d(TAG, "onRenderThreadError() called with: " +  "e = [" + e + "]");
-        if (mCallbacks != null) mCallbacks.onOpenCameraError((Exception) e);
+        if (mCallbacks != null) {
+            mCallbacks.onOpenCameraError(e instanceof Exception ? (Exception) e : new Exception(e));
+        }
         mRenderThread = null;
     }
 
