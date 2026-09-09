@@ -126,6 +126,10 @@ class ProcessFrameThread extends Thread {
                     // this here, immediately after the wait() above, to handle the case where
                     // setActive(false) had been called, triggering the termination of this
                     // loop.
+                    if (mPendingFrameData != null) {
+                        mCamera.addCallbackBuffer(mPendingFrameData);
+                        mPendingFrameData = null;
+                    }
                     break;
                 }
 
@@ -152,6 +156,7 @@ class ProcessFrameThread extends Thread {
             }
 
             if (!mActive) {
+                mCamera.addCallbackBuffer(data);
                 break;
             }
 

@@ -224,7 +224,9 @@ extern "C" {
 
     JNIEXPORT void JNICALL
     Java_lens24_ndk_RecognitionCoreNdk_nativeDestroy(JNIEnv *env, jclass type) {
-        g_core = nullptr;
+        if (g_core != nullptr) {
+            g_core.reset();
+        }
     }
 
     JNIEXPORT void JNICALL
@@ -284,6 +286,11 @@ extern "C" {
 
         //Mat frameMatY = cv::Mat(1280, 720, CV_8UC1, frame_tmp_y);
         //imwrite("/sdcard/1.png", frameMatY);
+
+        if (g_core == nullptr) {
+            env->ReleaseByteArrayElements(buffer_, (jbyte *) buffer, 0);
+            return (jint) lineFlags;
+        }
 
         try {
             g_core->ProcessFrame(lineFlags,

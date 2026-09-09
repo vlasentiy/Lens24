@@ -34,7 +34,7 @@ bool IRecognitionCore::GetInstance(shared_ptr<IRecognitionCore> &recognitionCore
     return recognitionCore != 0;
 }
 
-CRecognitionCore::CRecognitionCore(const shared_ptr<IRecognitionCoreDelegate>& delegate, const shared_ptr<ITorchDelegate>& torchDelegate) : _delegate(delegate), _orientation(Lens24RecognizerOrientationPortrait), _mode(Lens24RecognizerModeNone), _deployed(false)
+CRecognitionCore::CRecognitionCore(const shared_ptr<IRecognitionCoreDelegate>& delegate, const shared_ptr<ITorchDelegate>& torchDelegate) : _delegate(delegate), _orientation(Lens24RecognizerOrientationPortrait), _mode(Lens24RecognizerModeNone), _deployed(false), _shuttingDown(false)
 {
     _isIdle.store(false);
     _isBusy = false;
@@ -54,9 +54,22 @@ CRecognitionCore::CRecognitionCore(const shared_ptr<IRecognitionCoreDelegate>& d
 
 CRecognitionCore::~CRecognitionCore()
 {
+    Shutdown();
     _isIdle.store(false);
     _edges.clear();
     _currentFrame.release();
+}
+
+void CRecognitionCore::Shutdown()
+{
+    _shuttingDown.store(true);
+    {
+        std::unique_lock<std::mutex> lock(_isBusyMutex);
+        _isBusyVar.wait(lock, [this] { return !_isBusy; });
+    }
+    if (_workerThread.joinable()) {
+        _workerThread.join();
+    }
 }
 
 void CRecognitionCore::SetRecognitionMode(Lens24RecognizerMode flag)
@@ -286,6 +299,10 @@ void CRecognitionCore::SetPathNameListTxt(const string& path)
 void CRecognitionCore::ProcessFrame(DetectedLineFlags& edgeFlags, void* bufferY,
                                     void* bufferUV, size_t bufferSizeY, size_t bufferSizeUV)
 {
+    if (_shuttingDown.load()) {
+        return;
+    }
+
     if (!IsIdle() && _deployed) {
 
         Mat frameMatY = cv::Mat(1280, 720, CV_8UC1, bufferY); //put buffer in open cv, no memory copied
@@ -305,17 +322,20 @@ void CRecognitionCore::ProcessFrame(DetectedLineFlags& edgeFlags, void* bufferY,
                                 frameStorage->SetRawY(frameMatY.data, bufferUV, _edges, _orientation);
                             }
                             bordersFrame.copyTo(_currentFrame);
-                            
-                            std::thread thread;
-                            thread = std::thread( [this] { this->ProcessFrameThreaded(); } );
-                            
-                            sched_param sch;
-                            int policy;
-                            pthread_getschedparam(thread.native_handle(), &policy, &sch);
-                            sch.sched_priority = 99;
-                            pthread_setschedparam(thread.native_handle(), SCHED_FIFO, &sch);
-                            
-                            thread.detach();
+
+                            if (_workerThread.joinable()) {
+                                lock.unlock();
+                                _workerThread.join();
+                                lock.lock();
+                            }
+
+                            if (_shuttingDown.load()) {
+                                _isBusy = false;
+                                _isBusyVar.notify_one();
+                                return;
+                            }
+
+                            _workerThread = std::thread([this] { this->ProcessFrameThreaded(); });
                         }
                     }
                 }

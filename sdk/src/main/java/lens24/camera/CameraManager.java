@@ -301,12 +301,21 @@ class CameraManager {
         }
     }
 
+    private static final long PROCESS_THREAD_JOIN_TIMEOUT_MS = 2000;
+
     private synchronized void stopProcessThread() {
         if (DBG) Log.d(TAG, "stopProcessThread()");
-        if (mProcessThread != null) {
-            mProcessThread.setActive(false);
-            mProcessThread = null;
-            if (mCamera != null) mCamera.setPreviewCallbackWithBuffer(null);
+        if (mProcessThread == null) return;
+
+        final ProcessFrameThread thread = mProcessThread;
+        mProcessThread = null;
+        if (mCamera != null) mCamera.setPreviewCallbackWithBuffer(null);
+        thread.setActive(false);
+        try {
+            thread.join(PROCESS_THREAD_JOIN_TIMEOUT_MS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            if (DBG) Log.w(TAG, "Interrupted while waiting for ProcessFrameThread to stop", e);
         }
     }
 }

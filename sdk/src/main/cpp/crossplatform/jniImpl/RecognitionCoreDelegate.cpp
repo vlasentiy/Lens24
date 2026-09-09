@@ -176,7 +176,7 @@ void CRecognitionCoreDelegate::CardImageDidExtract(cv::Mat cardImage)
     JNIEnv *jenv = NULL;
     _jvm->AttachCurrentThread(&jenv, NULL);
     jobject jBitmap = CreateJBitmap(jenv, cardImage, _bitmapConfigRgb565Obj);
-    jenv->CallStaticVoidMethod(_clazz, _methodCardDidExtractCb, jBitmap, cardImage.rows, cardImage.cols);
+    jenv->CallStaticVoidMethod(_clazz, _methodCardDidExtractCb, jBitmap);
     _jvm->DetachCurrentThread();
 }
 

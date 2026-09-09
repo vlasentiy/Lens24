@@ -13,6 +13,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <mutex>
+#include <thread>
 #include "IRecognitionCore.h"
 #include "IFrameStorage.h"
 #include "IRecognitionCoreDelegate.h"
@@ -91,7 +92,8 @@ private:
     bool RecognizeDate();
     bool RecognizeName();
     void FinishRecognition();
-    
+    void Shutdown();
+
 private:
     
     shared_ptr<IRecognitionCoreDelegate> _delegate;
@@ -111,6 +113,9 @@ private:
     std::mutex _isBusyMutex;
     std::condition_variable _isBusyVar;
     bool _isBusy;
+
+    std::thread _workerThread;
+    std::atomic<bool> _shuttingDown;
 
     cv::Mat _currentFrame;
     vector<ParametricLine> _edges;

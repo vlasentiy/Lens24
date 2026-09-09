@@ -26,9 +26,25 @@ final class RecognitionCoreNdk implements RecognitionCoreImpl {
     @SuppressLint("StaticFieldLeak")
     private static volatile RecognitionCoreNdk sInstance;
 
+    private static volatile boolean sNativeDestroyed;
+
     public static RecognitionCoreNdk getInstance(Context context) {
-        if (sInstance == null) sInstance = new RecognitionCoreNdk(context.getApplicationContext());
+        if (sInstance == null) {
+            synchronized (RecognitionCoreNdk.class) {
+                if (sInstance == null) {
+                    sNativeDestroyed = false;
+                    sInstance = new RecognitionCoreNdk(context.getApplicationContext());
+                }
+            }
+        }
         return sInstance;
+    }
+
+    static synchronized void shutdown() {
+        if (sNativeDestroyed) return;
+        sNativeDestroyed = true;
+        nativeDestroy();
+        sInstance = null;
     }
 
     static {
@@ -211,6 +227,7 @@ final class RecognitionCoreNdk implements RecognitionCoreImpl {
     @Keep
     @WorkerThread
     private static void onCardImageReceived(Bitmap cardImage) {
+        if (sInstance == null) return;
         Message msg = Message.obtain(sInstance.mMainThreadHandler, MESSAGE_CARD_IMAGE_RECEIVED, cardImage);
         msg.sendToTarget();
     }
@@ -232,7 +249,7 @@ final class RecognitionCoreNdk implements RecognitionCoreImpl {
 
     @Override
     protected void finalize() throws Throwable {
-        nativeDestroy();
+        shutdown();
         super.finalize();
     }
 
