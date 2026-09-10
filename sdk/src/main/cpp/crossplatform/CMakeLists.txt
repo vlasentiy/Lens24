@@ -29,11 +29,11 @@ find_package(OpenCV REQUIRED
 
 set_target_properties(crossplatform PROPERTIES
         CXX_EXTENSIONS OFF
-        CXX_STANDARD 11
+        CXX_STANDARD 17
+        CXX_STANDARD_REQUIRED ON
         CXX_VISIBILITY_PRESET hidden
         VISIBILITY_INLINES_HIDDEN 1)
 target_compile_options(crossplatform PRIVATE
-        -marm -Wno-unused-command-line-argument
         -frtti -fexceptions
         -O3)
 
@@ -53,6 +53,8 @@ target_include_directories(crossplatform
         jniImpl)
 
 if (ANDROID_ABI STREQUAL "armeabi-v7a")
+    target_compile_options(crossplatform PRIVATE
+            -marm -Wno-unused-command-line-argument)
     set_property(TARGET crossplatform APPEND_STRING PROPERTY COMPILE_FLAGS " -mfpu=neon")
 elseif(ANDROID_ABI MATCHES "x86(_64)?")
     target_compile_options(crossplatform PRIVATE
