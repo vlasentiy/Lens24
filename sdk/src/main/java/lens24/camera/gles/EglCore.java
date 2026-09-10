@@ -17,9 +17,12 @@ package lens24.camera.gles;
 
 import android.graphics.SurfaceTexture;
 import android.opengl.EGL14;
+import android.os.Build;
 import androidx.annotation.RestrictTo;
 import android.util.Log;
 import android.view.SurfaceHolder;
+
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.microedition.khronos.egl.EGL10;
 import javax.microedition.khronos.egl.EGLConfig;
@@ -49,6 +52,8 @@ public final class EglCore {
     private EGLContext mEGLContext = EGL10.EGL_NO_CONTEXT;
     private EGLConfig mEGLConfig = null;
     private int mGlVersion = -1;
+
+    private final AtomicBoolean mReleased = new AtomicBoolean(false);
 
     /**
      * Prepares EGL display and context.
@@ -105,6 +110,21 @@ public final class EglCore {
         mEgl.eglQueryContext(mEGLDisplay, mEGLContext, EGL_CONTEXT_CLIENT_VERSION,
                 values);
         if (DBG) Log.d(TAG, "EGLContext created, client version " + values[0]);
+
+        if (DBG) {
+            registerUnreleasedWarning();
+        }
+    }
+
+    private void registerUnreleasedWarning() {
+        if (Build.VERSION.SDK_INT < 33) {
+            return;
+        }
+        java.lang.ref.Cleaner.create().register(this, () -> {
+            if (!mReleased.get()) {
+                Log.w(TAG, "WARNING: EglCore was not explicitly released -- state may be leaked");
+            }
+        });
     }
 
     /**
@@ -149,6 +169,10 @@ public final class EglCore {
      * On completion, no context will be current.
      */
     public void release() {
+        if (!mReleased.compareAndSet(false, true)) {
+            return;
+        }
+
         if (mEGLDisplay != EGL10.EGL_NO_DISPLAY) {
             // Android is unusual in that it uses a reference-counted EGLDisplay.  So for
             // every eglInitialize() we need an eglTerminate().
@@ -164,20 +188,8 @@ public final class EglCore {
         mEGLConfig = null;
     }
 
-    @Override
-    protected void finalize() throws Throwable {
-        try {
-            if (mEGLDisplay != EGL10.EGL_NO_DISPLAY) {
-                // We're limited here -- finalizers don't run on the thread that holds
-                // the EGL state, so if a surface or context is still current on another
-                // thread we can't fully release it here.  Exceptions thrown from here
-                // are quietly discarded.  Complain in the log file.
-                if (DBG) Log.w(TAG, "WARNING: EglCore was not explicitly released -- state may be leaked");
-                release();
-            }
-        } finally {
-            super.finalize();
-        }
+    public boolean isReleased() {
+        return mReleased.get();
     }
 
     /**

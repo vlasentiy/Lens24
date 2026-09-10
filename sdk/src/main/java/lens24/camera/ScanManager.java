@@ -170,6 +170,11 @@ public final class ScanManager {
         setRecognitionCoreIdle(false);
     }
 
+    /**
+     * Stops the camera/render thread and releases EGL resources for this scan session.
+     * Does not tear down the native {@link RecognitionCore} singleton — it must survive
+     * so the next {@link #onResume()} can rescan without re-deploying models.
+     */
     public void onPause() {
         if (DBG) Log.d(TAG, "onPause()");
         setRecognitionCoreIdle(true);

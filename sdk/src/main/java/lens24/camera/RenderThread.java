@@ -137,7 +137,7 @@ public final class RenderThread extends Thread {
             Looper looper = Looper.myLooper();
             if (looper != null) looper.quit();
 
-            if (mEglCore != null) mEglCore.release();
+            releaseEglCore();
 
             mMainHandler.sendOpenCameraError(e);
 
@@ -155,10 +155,11 @@ public final class RenderThread extends Thread {
             mMainHandler.sendRenderThreadError(e);
         } finally {
             if (DBG) Log.d(TAG, "looper quit");
-            mCameraManager.releaseCamera();
+            if (mCameraManager != null) {
+                mCameraManager.releaseCamera();
+            }
 
-            releaseGl();
-            mEglCore.release();
+            releaseEglCore();
 
             if (DBG) Log.d(TAG, "Thread finished. TID: " + Thread.currentThread().getId());
             synchronized (mStartLock) {
@@ -189,6 +190,18 @@ public final class RenderThread extends Thread {
         if (DBG) Log.d(TAG, "shutdown()");
         mCameraManager.releaseCamera(); // avoid "sending message to a Handler on a dead thread"
         Looper.myLooper().quit();
+    }
+
+    /**
+     * Releases GL surfaces/textures and the EGL context. Must run on the render thread.
+     */
+    private void releaseEglCore() {
+        if (mEglCore == null || mEglCore.isReleased()) {
+            return;
+        }
+        releaseGl();
+        mEglCore.release();
+        mEglCore = null;
     }
 
     /**
@@ -261,7 +274,9 @@ public final class RenderThread extends Thread {
         }
         GlUtil.checkGlError("releaseGl done");
 
-        mEglCore.makeNothingCurrent();
+        if (mEglCore != null && !mEglCore.isReleased()) {
+            mEglCore.makeNothingCurrent();
+        }
     }
 
     /**

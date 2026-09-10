@@ -40,6 +40,11 @@ final class RecognitionCoreNdk implements RecognitionCoreImpl {
         return sInstance;
     }
 
+    /**
+     * Tears down the native recognition core. Must not be called on every scan pause —
+     * the singleton must survive between scan sessions in the same process.
+     * Use {@link lens24.Lens24#release()} from host apps when Lens24 is no longer needed.
+     */
     static synchronized void shutdown() {
         if (sNativeDestroyed) return;
         sNativeDestroyed = true;
@@ -245,12 +250,6 @@ final class RecognitionCoreNdk implements RecognitionCoreImpl {
                 }
             }
         }
-    }
-
-    @Override
-    protected void finalize() throws Throwable {
-        shutdown();
-        super.finalize();
     }
 
     static native void nativeInit();

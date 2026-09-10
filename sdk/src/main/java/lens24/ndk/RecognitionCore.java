@@ -109,4 +109,25 @@ public final class RecognitionCore {
     public boolean isIdle() {
         return sImpl.isIdle();
     }
+
+    /**
+     * Releases native recognition resources held by the SDK singleton.
+     * <p>
+     * Call when the host app is done using Lens24 for the remainder of the process
+     * (for example from {@code Application.onTerminate()}). Do not call on every
+     * Activity pause or scan close — the recognition core must survive between scan
+     * sessions so a subsequent scan can start without re-deploying models.
+     * <p>
+     * Prefer {@link lens24.Lens24#release()} as the public entry point.
+     */
+    public static void shutdown() {
+        synchronized (RecognitionCore.class) {
+            if (sImpl instanceof RecognitionCoreNdk) {
+                RecognitionCoreNdk.shutdown();
+            }
+            sDeployed = false;
+            sInstance = null;
+            sImpl = new RecognitionCoreDummy();
+        }
+    }
 }
