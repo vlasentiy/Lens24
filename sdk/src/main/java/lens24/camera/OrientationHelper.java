@@ -51,7 +51,7 @@ public final class OrientationHelper {
 
     public static Rect rotateRect(Rect src, int width, int height, int degrees, @Nullable Rect dst) {
         if (dst == null) dst = new Rect();
-        int rotation = (degrees >= 0 ? degrees : (360 - degrees));
+        int rotation = ((degrees % 360) + 360) % 360;
 
         int offset1 = src.left;
         int offset2 = src.top;
@@ -66,6 +66,8 @@ public final class OrientationHelper {
             dst.set(offset3, offset4, offset3 + src.width(), offset4 + src.height());
         } else if (rotation == 270) {
             dst.set(offset4, offset1, offset4 + src.height(), offset1 + src.width());
+        } else {
+            dst.set(src);
         }
 
         if (DBG) Log.v(TAG, "rotateRect() degrees: " + degrees + "src: " + src + "; res: " + dst);

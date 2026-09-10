@@ -1,6 +1,7 @@
 package lens24.camera;
 
 import android.content.Context;
+import android.util.Log;
 import androidx.annotation.RestrictTo;
 
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -10,6 +11,8 @@ import lens24.ndk.RecognitionCore;
 
 @RestrictTo(RestrictTo.Scope.LIBRARY)
 public final class RecognitionCoreUtils {
+
+    private static final String TAG = "RecognitionCoreUtils";
 
     private static AtomicBoolean deployRecognitionCoreActive = new AtomicBoolean();
 
@@ -31,7 +34,7 @@ public final class RecognitionCoreUtils {
         try {
             RecognitionCore.deploy(context, mode);
         } catch (Throwable e) {
-            // IGNORE
+            Log.w(TAG, "deployRecognitionCoreSync failed", e);
         }
     }
 
@@ -47,7 +50,7 @@ public final class RecognitionCoreUtils {
                     try {
                         RecognitionCore.deploy(appContext, mode);
                     } catch (Throwable e) {
-                        // IGNORE
+                        Log.w(TAG, "startDeployRecognitionCore failed", e);
                     } finally {
                         deployRecognitionCoreActive.set(false);
                     }

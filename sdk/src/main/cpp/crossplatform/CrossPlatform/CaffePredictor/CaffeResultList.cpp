@@ -37,12 +37,16 @@ shared_ptr<INeuralNetworkResult> CCaffeResultList::GetAtIndex(int idx)
 
 float CCaffeResultList::GetMeanConfidence() const
 {
-    float blockConfidence = 0.;
+    if (_resultList.empty()) {
+        return 0.f;
+    }
+
+    float blockConfidence = 0.f;
     for(auto it=this->Begin(); it != this->End(); ++it)
     {
         shared_ptr<INeuralNetworkResult> result = *it;
         blockConfidence += result->GetMaxProbability();
     }
-    
-    return blockConfidence;
+
+    return blockConfidence / static_cast<float>(_resultList.size());
 }

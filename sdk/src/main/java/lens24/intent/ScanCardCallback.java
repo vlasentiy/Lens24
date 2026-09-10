@@ -8,6 +8,7 @@ import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import lens24.utils.IntentUtils;
 import org.jetbrains.annotations.Contract;
 
 public final class ScanCardCallback {
@@ -47,7 +48,8 @@ public final class ScanCardCallback {
                         if (onError != null) onError.onError();
                         return;
                     }
-                    Card card = result.getData().getParcelableExtra(ScanCardIntent.RESULT_CARD_DATA);
+                    Card card = IntentUtils.getParcelableExtra(
+                            result.getData(), ScanCardIntent.RESULT_CARD_DATA, Card.class);
                     if (card == null) {
                         if (onError != null) onError.onError();
                         return;

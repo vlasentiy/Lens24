@@ -57,7 +57,7 @@ bool CFrameStorage::SetRawFrame(const Mat& rawFrame, const vector<ParametricLine
         CUtils::RotateMatrix90n(_frame, _frame, 90);
     }
 
-    cv::resize(_frame, _frame, lowSize, CV_INTER_CUBIC);
+    cv::resize(_frame, _frame, lowSize, cv::INTER_CUBIC);
 
     return true;
 }
@@ -126,7 +126,10 @@ const vector<ParametricLine> CFrameStorage::GetEdges()
 // 3 - bottom-right
 bool CFrameStorage::FindIntersectCorners(vector<cv::Point>& corners, vector<ParametricLine> edges)
 {
-    
+    if (edges.size() < 4 || corners.size() < 4) {
+        return false;
+    }
+
     bool intersectsTL = ParametricIntersect(edges[0], edges[2], &corners[0].x, &corners[0].y);
     bool intersectsBL = ParametricIntersect(edges[1], edges[2], &corners[1].x, &corners[1].y);
     bool intersectsTR = ParametricIntersect(edges[0], edges[3], &corners[2].x, &corners[2].y);

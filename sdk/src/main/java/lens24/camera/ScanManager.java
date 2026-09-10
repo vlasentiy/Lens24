@@ -374,7 +374,7 @@ public final class ScanManager {
         @Override
         public void onSensorChanged(final SensorEvent event) {
             final long curTime = System.currentTimeMillis();
-            // only allow one update every 100ms.
+            // only allow one update every 500ms.
             final long diffTime = (curTime - lastUpdate);
             if (500 < diffTime) {
                 lastUpdate = curTime;

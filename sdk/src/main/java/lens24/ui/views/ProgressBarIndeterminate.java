@@ -7,6 +7,7 @@ import android.view.View;
 import android.widget.ProgressBar;
 
 import androidx.annotation.RestrictTo;
+import androidx.core.graphics.drawable.DrawableCompat;
 
 @RestrictTo(RestrictTo.Scope.LIBRARY)
 public class ProgressBarIndeterminate extends ProgressBar {
@@ -33,8 +34,12 @@ public class ProgressBarIndeterminate extends ProgressBar {
     }
 
     public void setColor(int color) {
-        getIndeterminateDrawable().setColorFilter(color,
-                android.graphics.PorterDuff.Mode.MULTIPLY);
+        android.graphics.drawable.Drawable drawable = getIndeterminateDrawable();
+        if (drawable != null) {
+            drawable = DrawableCompat.wrap(drawable.mutate());
+            DrawableCompat.setTint(drawable, color);
+            setIndeterminateDrawable(drawable);
+        }
     }
 
     public void hideSlow() {

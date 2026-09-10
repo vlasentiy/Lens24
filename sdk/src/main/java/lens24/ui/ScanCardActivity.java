@@ -18,6 +18,7 @@ import lens24.camera.RecognitionUnavailableException;
 import lens24.intent.Card;
 import lens24.intent.ScanCardIntent;
 import lens24.sdk.BuildConfig;
+import lens24.utils.IntentUtils;
 
 public class ScanCardActivity extends AppCompatActivity implements ScanCardFragment.InteractionListener,
         InitLibraryFragment.InteractionListener {
@@ -111,7 +112,8 @@ public class ScanCardActivity extends AppCompatActivity implements ScanCardFragm
     }
 
     private ScanCardRequest getScanRequest() {
-        ScanCardRequest request = getIntent().getParcelableExtra(ScanCardIntent.KEY_SCAN_CARD_REQUEST);
+        ScanCardRequest request = IntentUtils.getParcelableExtra(
+                getIntent(), ScanCardIntent.KEY_SCAN_CARD_REQUEST, ScanCardRequest.class);
         if (request == null) {
             request = ScanCardRequest.getDefault();
         }

@@ -105,7 +105,7 @@ public class CardDetectionStateView extends View {
         mCardFrame = new CardRectCoordsMapper();
         mMainColor = ContextCompat.getColor(context, R.color.lens24_primary_color);
 
-        int mBackgroundDrawableColor = context.getResources().getColor(R.color.lens24_card_shadow_color);
+        int mBackgroundDrawableColor = ContextCompat.getColor(context, R.color.lens24_card_shadow_color);
 
         mCornerPaddingTop = density * RECT_CORNER_PADDING_TOP;
         mCornerPaddingLeft = density * RECT_CORNER_PADDING_LEFT;

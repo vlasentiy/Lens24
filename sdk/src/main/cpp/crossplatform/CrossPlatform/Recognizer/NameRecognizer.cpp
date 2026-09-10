@@ -117,7 +117,7 @@ shared_ptr<INeuralNetworkResultList> CNameRecognizer::Process(cv::Mat& matrix, v
     
     Mat nameMat = matrix(nameWindowRect);
     
-    _yCascade.detectMultiScale(nameMat, charRects, 1.05, 3, 0|CV_HAAR_SCALE_IMAGE, cv::Size(charSize.width-1, charSize.height-1), cv::Size(charSize.width+1, charSize.height+1));
+    _yCascade.detectMultiScale(nameMat, charRects, 1.05, 3, 0 | cv::CASCADE_SCALE_IMAGE, cv::Size(charSize.width-1, charSize.height-1), cv::Size(charSize.width+1, charSize.height+1));
 
     Mat hist(nameWindowRect.height, 1, CV_8UC1, Scalar(0,0,0));
     
@@ -149,7 +149,7 @@ shared_ptr<INeuralNetworkResultList> CNameRecognizer::Process(cv::Mat& matrix, v
         if(auto factory = _factory.lock()) {
             Mat xLoc = nameMat(roi);
             
-            _yCascade.detectMultiScale(xLoc, charRects, 1.05, 3, 0|CV_HAAR_SCALE_IMAGE,
+            _yCascade.detectMultiScale(xLoc, charRects, 1.05, 3, 0 | cv::CASCADE_SCALE_IMAGE,
                                        cv::Size(charSize.width-1, charSize.height-1), cv::Size(charSize.width+1, charSize.height+1));
             
             vector<float> xCoord;
@@ -227,7 +227,10 @@ shared_ptr<INeuralNetworkResultList> CNameRecognizer::Process(cv::Mat& matrix, v
                     for (float x : charRects) {
                         
                         int roundedX = cvRound(x);
-                        chars.push_back(xLoc(cv::Rect(roundedX, 1, 20, 29)));
+                        cv::Rect charRect(roundedX, 1, 20, 29);
+                        if (CUtils::ValidateROI(xLoc, charRect)) {
+                            chars.push_back(xLoc(charRect));
+                        }
                         count++;
 
                         if (count == 22) break;
@@ -287,8 +290,9 @@ shared_ptr<INeuralNetworkResultList> CNameRecognizer::Process(cv::Mat& matrix, v
                     
                     if (charsCount > 5 && non < maxDoubtfulCount) {
                      
-                        resultStr.erase(resultStr.begin(), std::find_if(resultStr.begin(), resultStr.end(), std::not1(std::ptr_fun<int, int>(std::isspace))));
-                        resultStr.erase(std::find_if(resultStr.rbegin(), resultStr.rend(), std::not1(std::ptr_fun<int, int>(std::isspace))).base(), resultStr.end());
+                        const auto isNotSpace = [](unsigned char c) { return !std::isspace(c); };
+                        resultStr.erase(resultStr.begin(), std::find_if(resultStr.begin(), resultStr.end(), isNotSpace));
+                        resultStr.erase(std::find_if(resultStr.rbegin(), resultStr.rend(), isNotSpace).base(), resultStr.end());
 
                         istringstream iss(resultStr);
                         

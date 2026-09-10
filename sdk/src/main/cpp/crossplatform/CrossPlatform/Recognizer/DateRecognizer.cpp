@@ -248,7 +248,7 @@ shared_ptr<INeuralNetworkResultList> CDateRecognizer::Process(cv::Mat& frame, ve
     std::vector<int> rejectLevels;
     std::vector<double> levelWeights;
     _dateCascade.detectMultiScale(dateMat, dateRects, rejectLevels, levelWeights, 1.01, 1,
-            0|CV_HAAR_SCALE_IMAGE, cv::Size(96, 26), cv::Size(100, 30), true);
+            0 | cv::CASCADE_SCALE_IMAGE, cv::Size(96, 26), cv::Size(100, 30), true);
 
     // find rough location of the rects using Viola-Jones cascade
     if (dateRects.size() == 0) return nullptr;

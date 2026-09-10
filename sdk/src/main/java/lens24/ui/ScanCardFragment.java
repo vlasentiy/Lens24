@@ -29,6 +29,7 @@ import java.io.ByteArrayOutputStream;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RestrictTo;
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.content.ContextCompat;
@@ -45,6 +46,7 @@ import lens24.ndk.RecognitionResult;
 import lens24.sdk.R;
 import lens24.utils.CardUtils;
 import lens24.utils.Constants;
+import lens24.utils.IntentUtils;
 
 
 @RestrictTo(RestrictTo.Scope.LIBRARY)
@@ -84,9 +86,7 @@ public class ScanCardFragment extends Fragment {
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         mRequest = null;
-        if (getArguments() != null) {
-            mRequest = getArguments().getParcelable(ScanCardIntent.KEY_SCAN_CARD_REQUEST);
-        }
+        mRequest = IntentUtils.getParcelable(getArguments(), ScanCardIntent.KEY_SCAN_CARD_REQUEST, ScanCardRequest.class);
         if (mRequest == null) mRequest = ScanCardRequest.getDefault();
     }
 
@@ -131,11 +131,18 @@ public class ScanCardFragment extends Fragment {
             v.setPadding(insets.left, insets.top, insets.right, insets.bottom);
             return windowInsets;
         });
-    }
 
-    @Override
-    public void onActivityCreated(@Nullable Bundle savedInstanceState) {
-        super.onActivityCreated(savedInstanceState);
+        requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(),
+                new OnBackPressedCallback(true) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        if (mListener != null) {
+                            mListener.onScanCardCanceled(ScanCardIntent.BACK_PRESSED);
+                        }
+                        requireActivity().finish();
+                    }
+                });
+
         int recognitionMode = RecognitionModeBuilder.fromScanCardRequest(mRequest);
         mScanManager = new ScanManager(recognitionMode, getActivity(), mCameraPreviewLayout, new ScanManager.Callbacks() {
 
@@ -146,7 +153,7 @@ public class ScanCardFragment extends Fragment {
                 isFlashSupported = (cameraParameters.getSupportedFlashModes() != null
                         && !cameraParameters.getSupportedFlashModes().isEmpty());
                 if (getView() == null) return;
-                mCameraPreviewLayout.setBackgroundDrawable(null);
+                mCameraPreviewLayout.setBackground(null);
                 setHasOptionsMenu(isFlashSupported);
             }
 
@@ -279,9 +286,10 @@ public class ScanCardFragment extends Fragment {
 
         mToolbar.setNavigationIcon(R.drawable.lens24_ic_close);
         mToolbar.setNavigationOnClickListener(v -> {
-            if (mListener != null)
+            if (mListener != null) {
                 mListener.onScanCardCanceled(ScanCardIntent.BACK_PRESSED);
-            getActivity().onBackPressed();
+            }
+            requireActivity().finish();
         });
 
         mToolbar.setOnMenuItemClickListener(item -> {
