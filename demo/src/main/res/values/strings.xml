@@ -12,6 +12,7 @@
     <string name="card_details_card_number_field_label">Card number</string>
     <string name="card_details_cardholder_field_label">Cardholder name</string>
     <string name="card_details_expiry_date_field_label">Expiry date</string>
+    <string name="card_details_captured_image_label">Captured card image</string>
 
     <string name="validation_error_fill_in_expiry_date">Fill in expiration date</string>
     <string name="validation_error_invalid_expiry_date">Invalid expiration date</string>

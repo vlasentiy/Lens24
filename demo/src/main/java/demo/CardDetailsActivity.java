@@ -3,7 +3,10 @@ package demo;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.os.Bundle;
+import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.widget.TextView;
 import android.widget.Toast;
 import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultCallback;
@@ -15,6 +18,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 import com.google.android.gms.ads.AdRequest;
 import com.google.android.gms.ads.AdView;
+import com.google.android.material.imageview.ShapeableImageView;
 import com.google.android.material.textfield.TextInputLayout;
 import demo.validation.CardExpiryDateValidator;
 import demo.validation.CardHolderValidator;
@@ -36,6 +40,12 @@ public class CardDetailsActivity extends AppCompatActivity {
 
     private TextInputLayout mExpiryField;
 
+    private ShapeableImageView mCardImagePreview;
+
+    private ViewGroup mCardImageContainer;
+
+    private TextView mCardImageLabel;
+
     private CardNumberValidator mCardNumberValidator;
     private CardHolderValidator mCardHolderValidator;
     private CardExpiryDateValidator mExpiryDateValidator;
@@ -56,6 +66,19 @@ public class CardDetailsActivity extends AppCompatActivity {
         mCardholderField.getEditText().setText(card.getCardHolderName());
         mExpiryField.getEditText().setText(card.getExpirationDate());
         setValidationResult(ValidationResult.empty());
+        showCapturedCardImage(bitmap);
+    }
+
+    private void showCapturedCardImage(@Nullable Bitmap bitmap) {
+        if (bitmap != null) {
+            mCardImagePreview.setImageBitmap(bitmap);
+            mCardImageLabel.setVisibility(View.VISIBLE);
+            mCardImageContainer.setVisibility(View.VISIBLE);
+        } else {
+            mCardImagePreview.setImageDrawable(null);
+            mCardImageLabel.setVisibility(View.GONE);
+            mCardImageContainer.setVisibility(View.GONE);
+        }
     }
 
     @Override
@@ -74,6 +97,9 @@ public class CardDetailsActivity extends AppCompatActivity {
         mCardNumberField = findViewById(R.id.card_number_field);
         mCardholderField = findViewById(R.id.cardholder_field);
         mExpiryField = findViewById(R.id.expiry_date_field);
+        mCardImagePreview = findViewById(R.id.card_image_preview);
+        mCardImageContainer = findViewById(R.id.card_image_container);
+        mCardImageLabel = findViewById(R.id.card_image_label);
         setupToolbar();
 
         findViewById(R.id.scan_button).setOnClickListener(view -> scanCard());

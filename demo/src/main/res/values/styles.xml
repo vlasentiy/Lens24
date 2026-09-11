@@ -7,4 +7,9 @@
         <item name="android:windowTranslucentStatus" tools:ignore="NewApi">true</item>
     </style>
 
+    <style name="ShapeAppearanceOverlay.Demo.CardImagePreview" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/card_image_corner_radius</item>
+    </style>
+
 </resources>

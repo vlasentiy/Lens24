@@ -4,7 +4,9 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -12,6 +14,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdView
+import com.google.android.material.imageview.ShapeableImageView
 import com.google.android.material.textfield.TextInputLayout
 import demo.validation.CardExpiryDateValidator
 import demo.validation.CardHolderValidator
@@ -27,6 +30,9 @@ class CardDetailsActivityKotlin : AppCompatActivity() {
     private var mCardNumberField: TextInputLayout? = null
     private var mCardholderField: TextInputLayout? = null
     private var mExpiryField: TextInputLayout? = null
+    private var mCardImagePreview: ShapeableImageView? = null
+    private var mCardImageContainer: ViewGroup? = null
+    private var mCardImageLabel: TextView? = null
     private var mCardNumberValidator: CardNumberValidator? = null
     private var mCardHolderValidator: CardHolderValidator? = null
     private var mExpiryDateValidator: CardExpiryDateValidator? = null
@@ -48,6 +54,19 @@ class CardDetailsActivityKotlin : AppCompatActivity() {
         mCardholderField!!.editText!!.setText(card.cardHolderName)
         mExpiryField!!.editText!!.setText(card.expirationDate)
         setValidationResult(ValidationResult.empty())
+        showCapturedCardImage(bitmap)
+    }
+
+    private fun showCapturedCardImage(bitmap: Bitmap?) {
+        if (bitmap != null) {
+            mCardImagePreview!!.setImageBitmap(bitmap)
+            mCardImageLabel!!.visibility = View.VISIBLE
+            mCardImageContainer!!.visibility = View.VISIBLE
+        } else {
+            mCardImagePreview!!.setImageDrawable(null)
+            mCardImageLabel!!.visibility = View.GONE
+            mCardImageContainer!!.visibility = View.GONE
+        }
     }
 
     public override fun onCreate(savedInstanceState: Bundle?) {
@@ -63,6 +82,9 @@ class CardDetailsActivityKotlin : AppCompatActivity() {
         mCardNumberField = findViewById(R.id.card_number_field)
         mCardholderField = findViewById(R.id.cardholder_field)
         mExpiryField = findViewById(R.id.expiry_date_field)
+        mCardImagePreview = findViewById(R.id.card_image_preview)
+        mCardImageContainer = findViewById(R.id.card_image_container)
+        mCardImageLabel = findViewById(R.id.card_image_label)
         setupToolbar()
         findViewById<View>(R.id.scan_button).setOnClickListener { view: View? -> scanCard() }
         if (savedInstanceState == null) {
