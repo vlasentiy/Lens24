@@ -25,7 +25,21 @@ public final class ScanCardIntent {
     public static final int RESULT_CODE_ERROR = Activity.RESULT_FIRST_USER;
 
     public static final String RESULT_CARD_DATA = "RESULT_CARD_DATA";
+
+    /**
+     * @deprecated Card image is returned via {@link #RESULT_CARD_IMAGE_URI}.
+     *             {@link ScanCardCallback} still reads this extra for compatibility with older SDK versions.
+     */
+    @Deprecated
     public static final String RESULT_CARD_IMAGE = "RESULT_CARD_IMAGE";
+
+    /**
+     * Absolute path to a JPEG file in the host app cache directory containing the scanned card image.
+     * {@link ScanCardCallback} deletes the file after decoding. If you handle the result {@link Intent}
+     * directly, read the image synchronously in your result callback and delete the file when done.
+     */
+    public static final String RESULT_CARD_IMAGE_URI = "RESULT_CARD_IMAGE_URI";
+
     public static final String RESULT_CANCEL_REASON = "RESULT_CANCEL_REASON";
 
     public static final int BACK_PRESSED = 1;

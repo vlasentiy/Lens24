@@ -6,6 +6,8 @@ import android.os.Parcelable;
 import android.util.Log;
 import android.view.WindowManager;
 
+import java.io.File;
+
 import androidx.annotation.Nullable;
 import androidx.annotation.RestrictTo;
 import androidx.appcompat.app.AppCompatActivity;
@@ -18,12 +20,16 @@ import lens24.camera.RecognitionUnavailableException;
 import lens24.intent.Card;
 import lens24.intent.ScanCardIntent;
 import lens24.sdk.BuildConfig;
+import lens24.utils.CardImageCache;
 import lens24.utils.IntentUtils;
 
 public class ScanCardActivity extends AppCompatActivity implements ScanCardFragment.InteractionListener,
         InitLibraryFragment.InteractionListener {
 
     private static final String TAG = "ScanCardActivity";
+
+    @Nullable
+    private File mPendingCardImageFile;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -84,9 +90,22 @@ public class ScanCardActivity extends AppCompatActivity implements ScanCardFragm
     public void onScanCardFinished(Card card, @Nullable byte[] cardImage) {
         Intent intent = new Intent();
         intent.putExtra(ScanCardIntent.RESULT_CARD_DATA, (Parcelable) card);
-        if (cardImage != null) intent.putExtra(ScanCardIntent.RESULT_CARD_IMAGE, cardImage);
+        if (cardImage != null) {
+            File cacheFile = CardImageCache.writeJpeg(getCacheDir(), cardImage);
+            if (cacheFile != null) {
+                mPendingCardImageFile = cacheFile;
+                intent.putExtra(ScanCardIntent.RESULT_CARD_IMAGE_URI, cacheFile.getAbsolutePath());
+            }
+        }
         setResult(RESULT_OK, intent);
         finish();
+    }
+
+    @Override
+    protected void onDestroy() {
+        CardImageCache.deleteQuietly(mPendingCardImageFile);
+        mPendingCardImageFile = null;
+        super.onDestroy();
     }
 
     @Override

@@ -162,7 +162,6 @@ public final class RecognitionResult implements Parcelable {
         dest.writeString(this.name);
         dest.writeString(this.nameRaw);
         dest.writeParcelable(this.numberImageRect, 0);
-        dest.writeParcelable(this.cardImage, 0);
     }
 
     protected RecognitionResult(Parcel in) {
@@ -173,7 +172,7 @@ public final class RecognitionResult implements Parcelable {
         this.name = in.readString();
         this.nameRaw = in.readString();
         this.numberImageRect = in.readParcelable(Rect.class.getClassLoader());
-        this.cardImage = in.readParcelable(Bitmap.class.getClassLoader());
+        this.cardImage = null;
     }
 
     public static final Creator<RecognitionResult> CREATOR = new Creator<RecognitionResult>() {
