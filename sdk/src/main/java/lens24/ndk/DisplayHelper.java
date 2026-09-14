@@ -17,7 +17,7 @@ final class DisplayHelper {
     /**
      * Returns the rotation of the screen with the rotation of the camera from its "natural" orientation.
      * @param displayRotation {@link Display#getRotation()} in degrees
-     * @param cameraOrientation {@link android.hardware.Camera.CameraInfo#orientation} in degrees
+     * @param cameraOrientation sensor orientation in degrees
      */
     public static int getCameraRotationToNatural(int displayRotation, int cameraOrientation, boolean compensateMirror) {
         if (DBG) Log.d(TAG, "getCameraRotationToNatural() called with: " +  "displayRotation = [" + displayRotation + "], cameraOrientation = [" + cameraOrientation + "], compensateMirror = [" + compensateMirror + "]");

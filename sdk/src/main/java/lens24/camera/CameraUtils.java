@@ -1,18 +1,22 @@
 package lens24.camera;
 
-import android.hardware.Camera;
+import android.content.Context;
+import android.graphics.ImageFormat;
+import android.hardware.camera2.CameraCharacteristics;
+import android.hardware.camera2.CameraManager;
+import android.hardware.camera2.params.StreamConfigurationMap;
+import android.text.TextUtils;
+import android.util.Size;
+import android.view.Display;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RestrictTo;
-import android.text.TextUtils;
-import android.view.Display;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-
-import lens24.utils.Size;
 
 @RestrictTo(RestrictTo.Scope.LIBRARY)
 public final class CameraUtils {
@@ -28,29 +32,29 @@ public final class CameraUtils {
         throw new BlockingOperationException();
     }
 
-    public static boolean isCameraSupportedBlocking() {
+    public static boolean isCameraSupportedBlocking(Context context) {
         try {
             return isCameraSupported();
         } catch (BlockingOperationException ignore) {
         }
 
-        // XXX slooow
-        generateBestCameraPreviewSize();
+        generateBestCameraPreviewSize(context);
 
         return sBestCameraPreviewSize != null && sBestCameraPreviewSize != NativeSupportedSize.RESOLUTION_NO_CAMERA;
     }
 
     @NonNull
-    public static NativeSupportedSize findBestCameraSupportedSize(final Iterable<Camera.Size> previewSizes) {
+    public static NativeSupportedSize findBestCameraSupportedSize(final Iterable<Size> previewSizes) {
         NativeSupportedSize best = NativeSupportedSize.RESOLUTION_NO_CAMERA;
 
         if (null == previewSizes) {
             return NativeSupportedSize.RESOLUTION_NO_CAMERA;
         }
 
-        for (final Camera.Size previewSize : previewSizes) {
+        for (final Size previewSize : previewSizes) {
             for (final NativeSupportedSize supportedSize : NativeSupportedSize.values()) {
-                if (previewSize.width == supportedSize.size.width && previewSize.height == supportedSize.size.height) {
+                if (previewSize.getWidth() == supportedSize.size.width
+                        && previewSize.getHeight() == supportedSize.size.height) {
                     if (supportedSize.compareTo(best) < 0) {
                         best = supportedSize;
                     }
@@ -62,92 +66,104 @@ public final class CameraUtils {
         return best;
     }
 
-    public static void generateBestCameraPreviewSize() {
-        if (null == sBestCameraPreviewSize) {
-            try {
-                final Camera camera = Camera.open();
-                if(null != camera) {
-                    generateBestCameraPreviewSize(camera, camera.getParameters().getSupportedPreviewSizes());
-                    camera.release();
-                }
-            }
-            catch (final Exception ignored) {
-                // pass
-            }
-        }
-    }
-
-    static void generateBestCameraPreviewSize(final Camera camera, final Iterable<Camera.Size> previewSizes) {
-        if (null == previewSizes) {
-            sBestCameraPreviewSize = NativeSupportedSize.RESOLUTION_NO_CAMERA;
+    public static void generateBestCameraPreviewSize(Context context) {
+        if (sBestCameraPreviewSize != null) {
             return;
         }
 
-        sBestCameraPreviewSize = findBestCameraSupportedSize(previewSizes);
-
-        if (sBestCameraPreviewSize == NativeSupportedSize.RESOLUTION_NO_CAMERA) {
-            //trying to set all items...
-            for (final NativeSupportedSize nativeSupportedSize : NativeSupportedSize.values()) {
-                if (tryToSetCameraSize(camera, nativeSupportedSize)) {
-                    sBestCameraPreviewSize = nativeSupportedSize;
-                    return;
-                }
+        try {
+            final CameraManager cameraManager = (CameraManager) context.getApplicationContext()
+                    .getSystemService(Context.CAMERA_SERVICE);
+            if (cameraManager == null) {
+                sBestCameraPreviewSize = NativeSupportedSize.RESOLUTION_NO_CAMERA;
+                return;
             }
+
+            for (String cameraId : cameraManager.getCameraIdList()) {
+                CameraCharacteristics characteristics = cameraManager.getCameraCharacteristics(cameraId);
+                Integer facing = characteristics.get(CameraCharacteristics.LENS_FACING);
+                if (facing == null || facing != CameraCharacteristics.LENS_FACING_BACK) {
+                    continue;
+                }
+
+                StreamConfigurationMap map = characteristics.get(
+                        CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+                if (map == null) {
+                    continue;
+                }
+
+                Size[] sizes = map.getOutputSizes(ImageFormat.YUV_420_888);
+                if (sizes == null) {
+                    sizes = map.getOutputSizes(ImageFormat.YV12);
+                }
+                if (sizes == null) {
+                    sBestCameraPreviewSize = NativeSupportedSize.RESOLUTION_NO_CAMERA;
+                } else {
+                    sBestCameraPreviewSize = findBestCameraSupportedSize(Arrays.asList(sizes));
+                }
+                return;
+            }
+            sBestCameraPreviewSize = NativeSupportedSize.RESOLUTION_NO_CAMERA;
+        } catch (Exception ignored) {
             sBestCameraPreviewSize = NativeSupportedSize.RESOLUTION_NO_CAMERA;
         }
     }
 
-    private static boolean tryToSetCameraSize(final Camera camera, final NativeSupportedSize nativeSupportedSize) {
-        if (null == camera) {
-            return false;
-        }
-        final Camera.Parameters params = camera.getParameters();
-
-        params.setPreviewSize(nativeSupportedSize.size.width, nativeSupportedSize.size.height);
-
-        try {
-            camera.setParameters(params);
-            final Camera.Size previewSize = camera.getParameters().getPreviewSize();
-            return !(previewSize.width != nativeSupportedSize.size.width && previewSize.height != nativeSupportedSize.size.height);
-        }
-        catch (final Exception ignored) {
-            return false;
-        }
-    }
-
-    public static String getSupportedSizesDescription(List<Camera.Size> sizes) {
+    public static String getSupportedSizesDescription(List<Size> sizes) {
         List<String> text = new ArrayList<>(sizes.size());
-        for (Camera.Size size: sizes) text.add(String.format(Locale.US, "[%dx%d]", size.width, size.height));
+        for (Size size : sizes) {
+            text.add(String.format(Locale.US, "[%dx%d]", size.getWidth(), size.getHeight()));
+        }
         return TextUtils.join(", ", text);
     }
 
     @Nullable
-    public static Camera.CameraInfo getBackCameraInfo() {
-        int numberOfCameras = Camera.getNumberOfCameras();
-        Camera.CameraInfo cameraInfo = new Camera.CameraInfo();
-        for (int i = 0; i < numberOfCameras; i++) {
-            Camera.getCameraInfo(i, cameraInfo);
-            if (cameraInfo.facing == Camera.CameraInfo.CAMERA_FACING_BACK) {
-                return cameraInfo;
+    public static String getBackCameraId(Context context) {
+        try {
+            final CameraManager cameraManager = (CameraManager) context.getApplicationContext()
+                    .getSystemService(Context.CAMERA_SERVICE);
+            if (cameraManager == null) {
+                return null;
             }
+            for (String cameraId : cameraManager.getCameraIdList()) {
+                CameraCharacteristics characteristics = cameraManager.getCameraCharacteristics(cameraId);
+                Integer facing = characteristics.get(CameraCharacteristics.LENS_FACING);
+                if (facing != null && facing == CameraCharacteristics.LENS_FACING_BACK) {
+                    return cameraId;
+                }
+            }
+        } catch (Exception ignored) {
         }
         return null;
     }
 
-    public static int getBackCameraSensorOrientation() {
-        Camera.CameraInfo cameraInfo = getBackCameraInfo();
-        return cameraInfo == null ? 0 : cameraInfo.orientation;
+    public static int getBackCameraSensorOrientation(Context context) {
+        try {
+            final CameraManager cameraManager = (CameraManager) context.getApplicationContext()
+                    .getSystemService(Context.CAMERA_SERVICE);
+            if (cameraManager == null) {
+                return 0;
+            }
+            String cameraId = getBackCameraId(context);
+            if (cameraId == null) {
+                return 0;
+            }
+            CameraCharacteristics characteristics = cameraManager.getCameraCharacteristics(cameraId);
+            Integer orientation = characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION);
+            return orientation == null ? 0 : orientation;
+        } catch (Exception ignored) {
+            return 0;
+        }
     }
 
-    public static int getBackCameraDataRotation(Display display) {
-        return getCameraDataRotation(display, getBackCameraInfo());
+    public static int getBackCameraDataRotation(Display display, Context context) {
+        return getCameraDataRotation(display, getBackCameraSensorOrientation(context), false);
     }
 
     // http://www.wordsaretoys.com/2013/10/25/roll-that-camera-zombie-rotation-and-coversion-from-yv12-to-yuv420planar/
-    private static int getCameraDataRotation(Display display, @Nullable Camera.CameraInfo cameraInfo) {
+    private static int getCameraDataRotation(Display display, int cameraOrientation, boolean compensateMirror) {
         int rotation = OrientationHelper.getDisplayRotationDegrees(display);
-        if (cameraInfo == null) return 0;
-        return OrientationHelper.getCameraRotationToNatural(rotation, cameraInfo.orientation, cameraInfo.facing == Camera.CameraInfo.CAMERA_FACING_FRONT);
+        return OrientationHelper.getCameraRotationToNatural(rotation, cameraOrientation, compensateMirror);
     }
 
     @SuppressWarnings("MagicNumber")
@@ -155,11 +171,10 @@ public final class CameraUtils {
         RESOLUTION_1280_X_720(1280, 720),
         RESOLUTION_NO_CAMERA(-1, -1);
 
-        public final Size size;
+        public final lens24.utils.Size size;
 
         NativeSupportedSize(final int width, final int height) {
-            this.size = new Size(width, height);
+            this.size = new lens24.utils.Size(width, height);
         }
     }
-
 }

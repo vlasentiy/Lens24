@@ -1,6 +1,5 @@
 package lens24.camera;
 
-import android.hardware.Camera;
 import android.os.Handler;
 import android.os.Message;
 import androidx.annotation.RestrictTo;
@@ -50,8 +49,8 @@ public final class ScanManagerHandler extends Handler {
         sendMessage(obtainMessage(MSG_SEND_RENDER_THREAD_ERROR, e));
     }
 
-    public void sendCameraOpened(Camera.Parameters cameraParameters) {
-        sendMessage(obtainMessage(MSG_SEND_CAMERA_OPENED, cameraParameters));
+    public void sendCameraOpened(CameraCapabilities cameraCapabilities) {
+        sendMessage(obtainMessage(MSG_SEND_CAMERA_OPENED, cameraCapabilities));
     }
 
     public void sendFrameProcessed(int newBorders) {
@@ -86,7 +85,7 @@ public final class ScanManagerHandler extends Handler {
                 scanManager.onRenderThreadError((Throwable) msg.obj);
                 break;
             case MSG_SEND_CAMERA_OPENED:
-                scanManager.onCameraOpened((Camera.Parameters) msg.obj);
+                scanManager.onCameraOpened((CameraCapabilities) msg.obj);
                 break;
             case MSG_SEND_NEW_BORDERS:
                 scanManager.onFrameProcessed(msg.arg1);

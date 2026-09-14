@@ -2,7 +2,6 @@ package lens24.ui;
 
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.hardware.Camera;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -37,6 +36,7 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
+import lens24.camera.CameraCapabilities;
 import lens24.camera.ScanManager;
 import lens24.camera.widget.CameraPreviewLayout;
 import lens24.intent.Card;
@@ -149,9 +149,8 @@ public class ScanCardFragment extends Fragment {
             private byte[] mLastCardImage = null;
 
             @Override
-            public void onCameraOpened(Camera.Parameters cameraParameters) {
-                isFlashSupported = (cameraParameters.getSupportedFlashModes() != null
-                        && !cameraParameters.getSupportedFlashModes().isEmpty());
+            public void onCameraOpened(CameraCapabilities cameraCapabilities) {
+                isFlashSupported = cameraCapabilities.isFlashSupported;
                 if (getView() == null) return;
                 mCameraPreviewLayout.setBackground(null);
                 setHasOptionsMenu(isFlashSupported);

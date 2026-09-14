@@ -1,15 +1,24 @@
 package lens24.camera;
 
-import android.hardware.Camera;
+import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
 import androidx.annotation.Nullable;
 import androidx.annotation.RestrictTo;
-import lens24.utils.Constants;
+import androidx.camera.core.CameraControl;
+import androidx.camera.core.FocusMeteringAction;
+import androidx.camera.core.FocusMeteringResult;
+import androidx.camera.core.MeteringPoint;
+import androidx.camera.core.SurfaceOrientedMeteringPointFactory;
+import androidx.core.content.ContextCompat;
 
-import static android.hardware.Camera.AutoFocusCallback;
+import com.google.common.util.concurrent.ListenableFuture;
+
+import java.util.concurrent.Executor;
+
+import lens24.utils.Constants;
 
 @RestrictTo(RestrictTo.Scope.LIBRARY)
 public final class AutoFocusManager {
@@ -17,264 +26,121 @@ public final class AutoFocusManager {
     private static final boolean DBG = Constants.DEBUG;
     private static final String TAG = "AutoFocusManager";
 
-    private final Camera mCamera;
+    private static final int FOCUS_RESET_DELAY_MS = 1000;
+
+    private static final String FOCUS_MODE_CONTINUOUS = "continuous";
+
+    private final CameraControl mCameraControl;
 
     @Nullable
     private final FocusMoveCallback mCallback;
 
-    @Nullable
-    private FocusManager mFocusManager;
-
     private final Handler mHandler;
 
+    private final Executor mExecutor;
+
+    private boolean mStarted;
+
+    private boolean mCameraMoving;
+
+    private final Runnable mResetFocusRunnable;
+
     public interface FocusMoveCallback {
-        void onAutoFocusMoving(boolean start, Camera camera);
-        void onAutoFocusComplete(boolean success, Camera camera);
+        void onAutoFocusMoving(boolean start, String focusMode);
+        void onAutoFocusComplete(boolean success, String focusMode);
     }
 
-    public AutoFocusManager(Camera camera, @Nullable FocusMoveCallback callback) {
-        mCamera = camera;
+    public AutoFocusManager(Context context, CameraControl cameraControl, @Nullable FocusMoveCallback callback) {
+        mCameraControl = cameraControl;
         mCallback = callback;
         mHandler = new Handler(Looper.myLooper());
+        mExecutor = ContextCompat.getMainExecutor(context.getApplicationContext());
+        mResetFocusRunnable = () -> {
+            if (!mStarted) {
+                return;
+            }
+            try {
+                mCameraControl.cancelFocusAndMetering();
+                restartCounter(FOCUS_RESET_DELAY_MS);
+            } catch (RuntimeException ignored) {
+            }
+        };
     }
 
     public void start() {
-        if (mFocusManager != null) {
-            mFocusManager.stop();
-            mFocusManager = null;
+        if (mStarted) {
+            return;
         }
-        if (isCameraFocusContinuous()) {
-            mFocusManager = new AutoFocusManagerImpl(mCamera, mCallback, mHandler);
-            mFocusManager.start();
-            if (DBG) Log.d(TAG, "start(): camera continuous focus");
-        } else if (isCameraFocusManual()) {
-            mFocusManager = new ManualFocusManagerImpl(mCamera, mCallback, mHandler);
-            mFocusManager.start();
-            if (DBG) Log.d(TAG, "start(): focus with manual reset");
-        } else {
-            Log.d(TAG, "Focus is fixed. Ignore");
-        }
+        mStarted = true;
+        if (DBG) Log.d(TAG, "start(): camera continuous focus");
+        restartCounter(FOCUS_RESET_DELAY_MS);
     }
 
     public void stop() {
-        if (mFocusManager != null) {
-            mFocusManager.stop();
-            mFocusManager = null;
+        if (!mStarted) {
+            return;
+        }
+        mStarted = false;
+        mHandler.removeCallbacks(mResetFocusRunnable);
+        try {
+            mCameraControl.cancelFocusAndMetering();
+        } catch (RuntimeException ignored) {
         }
     }
 
     public boolean isStarted() {
-        return mFocusManager !=  null;
+        return mStarted;
     }
 
     public void requestFocus() {
-        if (mFocusManager != null) {
-            mFocusManager.requestFocus();
+        if (!mStarted) {
+            return;
+        }
+        if (!mCameraMoving) {
+            triggerFocus();
+            restartCounter(FOCUS_RESET_DELAY_MS);
+        } else if (DBG) {
+            Log.d(TAG, "requestFocus(): ignore since camera is moving");
         }
     }
 
-    private boolean isCameraFocusContinuous() {
-        String focusMode = mCamera.getParameters().getFocusMode();
-        return Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE.equals(focusMode)
-                || Camera.Parameters.FOCUS_MODE_CONTINUOUS_VIDEO.equals(focusMode)
-                || Camera.Parameters.FOCUS_MODE_EDOF .equals(focusMode);
-    }
-
-    private boolean isCameraFocusFixed() {
-        String focusMode = mCamera.getParameters().getFocusMode();
-        return Camera.Parameters.FOCUS_MODE_INFINITY.equals(focusMode)
-                || Camera.Parameters. FOCUS_MODE_FIXED.equals(focusMode);
-    }
-
-    private boolean isCameraFocusManual() {
-        String focusMode = mCamera.getParameters().getFocusMode();
-        return Camera.Parameters.FOCUS_MODE_AUTO.equals(focusMode)
-                || Camera.Parameters. FOCUS_MODE_MACRO.equals(focusMode);
-    }
-
-    private interface FocusManager {
-        void start();
-        void stop();
-        void requestFocus();
-    }
-
-
-    private static class ManualFocusManagerImpl implements FocusManager {
-
-        private static final int FOCUS_DELAY_FAST = 500;
-
-        private static final int FOCUS_DELAY_SLOW = 3000;
-
-        private final Camera mCamera;
-
-        @Nullable
-        private final FocusMoveCallback mCallback;
-
-        private final Handler mHandler;
-
-        private boolean mIsFocusMoving;
-
-        private static boolean sFocusCompleteWorking;
-
-        ////@TargetApi(16)
-        public ManualFocusManagerImpl(Camera camera, @Nullable FocusMoveCallback callback, Handler handler) {
-            this.mCamera = camera;
-            this.mCallback = callback;
-            this.mHandler = handler;
-            if (this.mCallback != null) {
-                mCamera.setAutoFocusMoveCallback((start, camera1) -> mCallback.onAutoFocusMoving(start, camera1));
+    private void triggerFocus() {
+        MeteringPoint point = new SurfaceOrientedMeteringPointFactory(1f, 1f)
+                .createPoint(0.5f, 0.5f);
+        FocusMeteringAction action = new FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AF)
+                .build();
+        try {
+            mCameraControl.cancelFocusAndMetering();
+            if (mCallback != null) {
+                mCallback.onAutoFocusMoving(true, FOCUS_MODE_CONTINUOUS);
             }
-        }
-
-        @Override
-        public void start() {
-            cancelAutoFocusSafe();
-            restartCounter(FOCUS_DELAY_FAST);
-        }
-
-        @Override
-        public void stop() {
-            mHandler.removeCallbacks(mRequestFocusRunnable);
-            cancelAutoFocusSafe();
-        }
-
-        @Override
-        public void requestFocus() {
-            if (!mIsFocusMoving || !sFocusCompleteWorking) {
-                cancelAutoFocusSafe();
-                restartCounter(0);
-            }
-        }
-
-        private void restartCounter(int delay) {
-            mHandler.removeCallbacks(mRequestFocusRunnable);
-            if (delay == 0) {
-                mHandler.post(mRequestFocusRunnable);
-            } else {
-                mHandler.postDelayed(mRequestFocusRunnable, delay);
-            }
-        }
-
-        private final Runnable mRequestFocusRunnable = new Runnable() {
-            @Override
-            public void run() {
+            mCameraMoving = true;
+            ListenableFuture<FocusMeteringResult> future = mCameraControl.startFocusAndMetering(action);
+            future.addListener(() -> {
+                boolean success = false;
                 try {
-                    mCamera.autoFocus(mAutoFocusCallback);
-                    mIsFocusMoving = true;
-                    if (mCallback != null) mCallback.onAutoFocusMoving(true, mCamera);
-                } catch (final Exception ignored) {
-                    mIsFocusMoving = false;
-                    if (mCallback != null) mCallback.onAutoFocusMoving(false, mCamera);
+                    success = future.get().isFocusSuccessful();
+                } catch (Exception ignored) {
                 }
-            }
-        };
-
-        private final AutoFocusCallback mAutoFocusCallback = new AutoFocusCallback() {
-            @Override
-            public void onAutoFocus(final boolean success, final Camera camera) {
-                if (mCallback != null) mCallback.onAutoFocusComplete(success, camera);
-
-                mIsFocusMoving = false;
-
-                if (!sFocusCompleteWorking) {
-                    sFocusCompleteWorking = true;
-                    if (DBG) Log.d(TAG, "onAutoFocus() onAutoFocus callback looks like working");
+                mCameraMoving = false;
+                if (mCallback != null) {
+                    mCallback.onAutoFocusComplete(success, FOCUS_MODE_CONTINUOUS);
                 }
-
-                restartCounter(success ? FOCUS_DELAY_SLOW : FOCUS_DELAY_FAST);
-            }
-        };
-
-        private void cancelAutoFocusSafe() {
-            try {
-                mCamera.cancelAutoFocus();
-            } catch (RuntimeException e) {
-                // IGNORE
+            }, mExecutor);
+        } catch (RuntimeException e) {
+            mCameraMoving = false;
+            if (mCallback != null) {
+                mCallback.onAutoFocusMoving(false, FOCUS_MODE_CONTINUOUS);
             }
         }
     }
 
-
-    /**
-     * {@link Camera.Parameters#FOCUS_MODE_CONTINUOUS_PICTURE} and {@link Camera.Parameters#FOCUS_MODE_CONTINUOUS_VIDEO}
-     * focus mode
-     */
-    private static class AutoFocusManagerImpl implements FocusManager {
-
-        private static final int FOCUS_RESET_DELAY = 1000;
-
-        private final Camera mCamera;
-
-        @Nullable
-        private final FocusMoveCallback mCallback;
-
-        private final Handler mHandler;
-
-        private boolean mCameraMoving;
-
-        ////@TargetApi(16)
-        public AutoFocusManagerImpl(Camera camera, @Nullable FocusMoveCallback callback, Handler handler) {
-            this.mCamera = camera;
-            this.mCallback = callback;
-            this.mHandler = handler;
-            if (this.mCallback != null) {
-                mCamera.setAutoFocusMoveCallback((start, camera1) -> {
-                    mCallback.onAutoFocusMoving(start, camera1);
-                    mCameraMoving = start;
-                });
-            }
-        }
-
-        @Override
-        public void start() {
-            resumeAutoFocus();
-            restartCounter(FOCUS_RESET_DELAY);
-        }
-
-        @Override
-        public void stop() {
-            mHandler.removeCallbacks(mResetFocusRunnable);
-        }
-
-        @Override
-        public void requestFocus() {
-            if (!mCameraMoving) {
-                cancelAutoFocusSafe();
-                restartCounter(FOCUS_RESET_DELAY);
-            } else {
-                if (DBG) Log.d(TAG, "requestFocus(): ignore since camera is moving");
-            }
-        }
-
-        private void resumeAutoFocus() {
-            //if (DBG) Log.d(TAG, "resumeAutoFocus()");
-            cancelAutoFocusSafe();
-        }
-
-        private void restartCounter(int delay) {
-            mHandler.removeCallbacks(mResetFocusRunnable);
-            if (delay == 0) {
-                mHandler.post(mResetFocusRunnable);
-            } else {
-                mHandler.postDelayed(mResetFocusRunnable, delay);
-            }
-        }
-
-        private final Runnable mResetFocusRunnable = () -> {
-            try {
-                resumeAutoFocus();
-                restartCounter(FOCUS_RESET_DELAY);
-            } catch (final Exception ignored) {
-                // ignore
-            }
-        };
-
-        private void cancelAutoFocusSafe() {
-            try {
-                mCamera.cancelAutoFocus();
-            } catch (RuntimeException e) {
-                // IGNORE
-            }
+    private void restartCounter(int delay) {
+        mHandler.removeCallbacks(mResetFocusRunnable);
+        if (delay == 0) {
+            mHandler.post(mResetFocusRunnable);
+        } else {
+            mHandler.postDelayed(mResetFocusRunnable, delay);
         }
     }
 

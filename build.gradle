@@ -20,4 +20,5 @@ ext {
     constraintlayoutVersion = '2.2.1'
     lottieVersion = '6.7.1'
     adsVersion = '23.6.0'
+    cameraXVersion = '1.4.2'
 }

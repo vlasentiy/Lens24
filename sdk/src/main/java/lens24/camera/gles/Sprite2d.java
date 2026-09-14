@@ -172,12 +172,15 @@ public final class Sprite2d {
      * Draws the rectangle with the supplied program and projection matrix.
      */
     public void draw(Texture2dProgram program, float[] projectionMatrix) {
-        // Compute model/view/projection matrix.
+        draw(program, projectionMatrix, GlUtil.IDENTITY_MATRIX);
+    }
+
+    public void draw(Texture2dProgram program, float[] projectionMatrix, float[] texMatrix) {
         Matrix.multiplyMM(mScratchMatrix, 0, projectionMatrix, 0, getModelViewMatrix(), 0);
 
         program.draw(mScratchMatrix, mDrawable.getVertexArray(), 0,
                 mDrawable.getVertexCount(), mDrawable.getCoordsPerVertex(),
-                mDrawable.getVertexStride(), GlUtil.IDENTITY_MATRIX, mDrawable.getTexCoordArray(),
+                mDrawable.getVertexStride(), texMatrix, mDrawable.getTexCoordArray(),
                 mTextureId, mDrawable.getTexCoordStride());
     }
 

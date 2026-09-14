@@ -55,7 +55,7 @@ public final class ScanManager {
     private final DisplayConfigurationImpl mDisplayConfiguration;
 
     public interface Callbacks {
-        void onCameraOpened(Camera.Parameters cameraParameters);
+        void onCameraOpened(CameraCapabilities cameraCapabilities);
         void onOpenCameraError(Exception exception);
         void onRecognitionComplete(RecognitionResult result);
         void onCardImageReceived(Bitmap bitmap);
@@ -82,7 +82,7 @@ public final class ScanManager {
 
         Display display = getDisplay();
         mDisplayConfiguration = new DisplayConfigurationImpl();
-        mDisplayConfiguration.setCameraParameters(CameraUtils.getBackCameraSensorOrientation());
+        mDisplayConfiguration.setCameraParameters(CameraUtils.getBackCameraSensorOrientation(mAppContext));
         mDisplayConfiguration.setDisplayParameters(display);
         mRecognitionCore.setDisplayConfiguration(mDisplayConfiguration);
 
@@ -153,13 +153,13 @@ public final class ScanManager {
             if (DBG) Log.d(TAG, "No previous surface");
         }
 
-        mDisplayConfiguration.setCameraParameters(CameraUtils.getBackCameraSensorOrientation());
+        mDisplayConfiguration.setCameraParameters(CameraUtils.getBackCameraSensorOrientation(mAppContext));
         mRecognitionCore.setRecognitionMode(mRecognitionMode);
         mRecognitionCore.setStatusListener(mRecognitionStatusListener);
         mRecognitionCore.resetResult();
 
         RenderThread.RenderHandler handler = mRenderThread.getHandler();
-        handler.sendOrientationChanged(CameraUtils.getBackCameraDataRotation(getDisplay()));
+        handler.sendOrientationChanged(CameraUtils.getBackCameraDataRotation(getDisplay(), mAppContext));
         handler.sendUnfreeze();
 
         mPreviewLayout.setOnWindowFocusChangedListener((view, hasWindowFocus) -> setRecognitionCoreIdle(!hasWindowFocus));
@@ -235,7 +235,7 @@ public final class ScanManager {
         mDisplayConfiguration.setDisplayParameters(display);
         mRecognitionCore.setDisplayConfiguration(mDisplayConfiguration);
         if (mRenderThread != null) {
-            int rotation = CameraUtils.getBackCameraDataRotation(display);
+            int rotation = CameraUtils.getBackCameraDataRotation(display, mAppContext);
             mRenderThread.getHandler().sendOrientationChanged(rotation);
         }
     }
@@ -264,15 +264,14 @@ public final class ScanManager {
                 90, null);
 
         mPreviewLayout.setCameraParameters(previewSizeWidth, previewSizeHeight,
-                CameraUtils.getBackCameraDataRotation(getDisplay()),
+                CameraUtils.getBackCameraDataRotation(getDisplay(), mAppContext),
                 cardCameraRect);
     }
 
     @MainThread
-    void onCameraOpened(Camera.Parameters parameters) {
-        Camera.Size previewSize = parameters.getPreviewSize();
-        setupCardDetectionCameraParameters(previewSize.width, previewSize.height);
-        if (mCallbacks != null) mCallbacks.onCameraOpened(parameters);
+    void onCameraOpened(CameraCapabilities capabilities) {
+        setupCardDetectionCameraParameters(capabilities.previewWidth, capabilities.previewHeight);
+        if (mCallbacks != null) mCallbacks.onCameraOpened(capabilities);
     }
 
     @MainThread

@@ -1,7 +1,6 @@
 package lens24.camera;
 
 import android.content.Context;
-import android.hardware.Camera;
 import android.util.Log;
 
 import java.util.Locale;
@@ -9,15 +8,12 @@ import java.util.Locale;
 import lens24.ndk.RecognitionCore;
 import lens24.utils.Constants;
 
-// https://github.com/googlesamples/android-vision/blob/master/visionSamples/barcode-reader/app/src/main/java/com/google/android/gms/samples/vision/barcodereader/ui/camera/CameraSource.java
 class ProcessFrameThread extends Thread {
 
     private static final boolean DBG = Constants.DEBUG;
     private static final String TAG = "ProcessFrameThread";
 
     private final RecognitionCore mRecognitionCore;
-
-    private final Camera mCamera;
 
     private final Callbacks mCallbacks;
 
@@ -40,9 +36,6 @@ class ProcessFrameThread extends Thread {
         void onFpsReport(String report);
     }
 
-    /**
-     * Marks the runnable as active/not active.  Signals any blocked threads to continue.
-     */
     void setActive(boolean active) {
         synchronized (mLock) {
             if (active != mActive) {
@@ -62,22 +55,19 @@ class ProcessFrameThread extends Thread {
         }
         synchronized (mLock) {
             if (mPendingFrameData != null) {
-                mCamera.addCallbackBuffer(mPendingFrameData);
                 mPendingFrameData = null;
                 if (DBG) tickDropFps();
             }
 
             mPendingFrameData = data;
 
-            // Notify the processor thread if it is waiting on the next frame (see below).
             mLock.notifyAll();
         }
     }
 
-    public ProcessFrameThread(Context appContext, Camera camera, Callbacks callbacks) {
+    public ProcessFrameThread(Context appContext, Callbacks callbacks) {
         super("ProcessFrameThread");
         mRecognitionCore = RecognitionCore.getInstance(appContext);
-        mCamera = camera;
         mCallbacks = callbacks;
         if (DBG) {
             mFpsCounter = new FpsCounter();
@@ -88,20 +78,6 @@ class ProcessFrameThread extends Thread {
         }
     }
 
-    /**
-     * As long as the processing thread is active, this executes detection on frames
-     * continuously.  The next pending frame is either immediately available or hasn't been
-     * received yet.  Once it is available, we transfer the frame info to local variables and
-     * run detection on that frame.  It immediately loops back for the next frame without
-     * pausing.
-     * <p>
-     * If detection takes longer than the time in between new frames from the camera, this will
-     * mean that this loop will run without ever waiting on a frame, avoiding any context
-     * switching or frame acquisition time latency.
-     * <p>
-     * If you find that this is using more CPU than you'd like, you should probably decrease the
-     * FPS setting above to allow for some idle time in between frames.
-     */
     @Override
     public void run() {
         byte[] data;
@@ -112,8 +88,6 @@ class ProcessFrameThread extends Thread {
             synchronized (mLock) {
                 if (mPendingFrameData == null) {
                     try {
-                        // Wait for the next frame to be received from the camera, since we
-                        // don't have it yet.
                         mLock.wait();
                     } catch (InterruptedException e) {
                         if (DBG) Log.d(TAG, "Frame processing loop terminated.", e);
@@ -122,20 +96,10 @@ class ProcessFrameThread extends Thread {
                 }
 
                 if (!mActive) {
-                    // Exit the loop once this camera source is stopped or released.  We check
-                    // this here, immediately after the wait() above, to handle the case where
-                    // setActive(false) had been called, triggering the termination of this
-                    // loop.
-                    if (mPendingFrameData != null) {
-                        mCamera.addCallbackBuffer(mPendingFrameData);
-                        mPendingFrameData = null;
-                    }
+                    mPendingFrameData = null;
                     break;
                 }
 
-                // Hold onto the frame data locally, so that we can use this for detection
-                // below.  We need to clear mPendingFrameData to ensure that this buffer isn't
-                // recycled back to the camera before we are done using that data.
                 data = mPendingFrameData;
                 mPendingFrameData = null;
             }
@@ -147,20 +111,15 @@ class ProcessFrameThread extends Thread {
                 throw new NullPointerException();
             }
 
-            // The code below needs to run outside of synchronization, because this will allow
-            // the camera to add pending frame(s) while we are running detection on the current
-            // frame.
             int borders = mRecognitionCore.processFrameYV12(1280, 720, data);
             if (borders != mPredBorders) {
                 mPredBorders = borders;
             }
 
             if (!mActive) {
-                mCamera.addCallbackBuffer(data);
                 break;
             }
 
-            mCamera.addCallbackBuffer(data);
             mCallbacks.onFrameProcessed(borders);
         }
 
