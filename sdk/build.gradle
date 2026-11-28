@@ -33,7 +33,7 @@ android {
         release {
             minifyEnabled = true
             jniDebuggable = false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             consumerProguardFiles 'proguard-customer.pro'
         }
     }
@@ -59,10 +59,13 @@ apply from: file("$projectDir/../gradle/license-assets.gradle")
 dependencies {
     implementation "androidx.constraintlayout:constraintlayout:$rootProject.ext.constraintlayoutVersion"
     implementation "androidx.appcompat:appcompat:$rootProject.ext.appCompatVersion"
-    implementation "androidx.activity:activity:1.10.1"
+    def activityVersion = rootProject.ext.has("activityVersion")
+            ? rootProject.ext.activityVersion
+            : "1.13.0"
+    implementation "androidx.activity:activity:$activityVersion"
     implementation "com.google.android.material:material:$rootProject.ext.materialVersion"
 
-    def camerax = rootProject.ext.has("cameraXVersion") ? rootProject.ext.cameraXVersion : "1.4.2"
+    def camerax = rootProject.ext.has("cameraXVersion") ? rootProject.ext.cameraXVersion : "1.6.2"
     implementation "androidx.camera:camera-core:$camerax"
     implementation "androidx.camera:camera-camera2:$camerax"
     implementation "androidx.camera:camera-lifecycle:$camerax"

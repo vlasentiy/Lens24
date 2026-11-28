@@ -24,7 +24,7 @@
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
 
--dontoptimize
+#-dontoptimize
 -dontobfuscate
 
 -keep class lens24.ndk.RecognitionCore { *; }
@@ -65,4 +65,10 @@
 -keep public class **.R$* {
   public *;
 }
+-keep class lens24.utils.CardImageCache { *; }
+
 -keep class lens24.intent.** { *; }
+-keep class lens24.ui.ScanCardRequest {
+    public <init>(...);
+    public *;
+}

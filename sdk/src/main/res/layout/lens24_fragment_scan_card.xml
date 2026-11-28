@@ -56,6 +56,7 @@
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/lens24_bManual"
+        style="@style/lens24_Widget.Button.ManualInput"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|center"

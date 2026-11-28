@@ -25,7 +25,9 @@ final class ScanCardUi {
         if (mainColor == 0) {
             mainColor = ContextCompat.getColor(context, R.color.lens24_primary_color);
         }
-        int containerColor = ColorUtils.setAlphaComponent(mainColor, 0x3D);
+        int translucentContainer = ColorUtils.setAlphaComponent(mainColor, 0x3D);
+        // Opaque tint matching ~24% mainColor over the dark camera preview behind the button.
+        int containerColor = ColorUtils.compositeColors(translucentContainer, 0xFF000000);
         button.setBackgroundTintList(ColorStateList.valueOf(containerColor));
         button.setTextColor(mainColor);
     }
