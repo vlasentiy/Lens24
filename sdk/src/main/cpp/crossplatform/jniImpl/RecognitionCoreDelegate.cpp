@@ -176,22 +176,11 @@ void CRecognitionCoreDelegate::RecognitionDidFinish(const shared_ptr<IRecognitio
             jnameRaw = jenv->NewStringUTF(nameRawStr.str().c_str());
         }
 
-        // Card image
+        // Card image (grayscale normalized frame from recognition)
         {
             cv::Mat image = result->GetCardImage();
-
             if (!image.empty()) {
-                jintArray jArgb = jenv->NewIntArray(image.total());
-                unsigned *argb = (unsigned *) jenv->GetIntArrayElements(jArgb, NULL);
-
-                libyuv::YToARGB(image.data, image.cols, (uint8_t *) argb, image.cols * 4, image.cols,
-                                image.rows);
-
-                jenv->ReleaseIntArrayElements(jArgb, (jint *) argb, 0);
-                jCardImage = jenv->CallStaticObjectMethod(_clazzBitmap, _methodCreateBitmap,
-                                                          jArgb,
-                                                          image.cols, image.rows,
-                                                          _bitmapConfigRgb565Obj);
+                jCardImage = CreateJBitmap(jenv, image, _bitmapConfigRgb565Obj);
             }
         }
 
@@ -241,21 +230,55 @@ void CRecognitionCoreDelegate::CardImageDidExtract(cv::Mat cardImage)
     }
 }
 
-jobject CRecognitionCoreDelegate::CreateJBitmap(JNIEnv *jenv, cv::Mat rgbImage, jobject bitmapConfigObj) {
-    int size = rgbImage.total();
-    jintArray jArgb = jenv->NewIntArray(size);
+jobject CRecognitionCoreDelegate::CreateJBitmap(JNIEnv *jenv, const cv::Mat &image, jobject bitmapConfigObj) {
+    if (image.empty() || image.cols <= 0 || image.rows <= 0) {
+        return nullptr;
+    }
+
+    const int width = image.cols;
+    const int height = image.rows;
+    jintArray jArgb = jenv->NewIntArray(width * height);
+    if (jArgb == nullptr) {
+        return nullptr;
+    }
 
     unsigned *argb = (unsigned *) jenv->GetIntArrayElements(jArgb, NULL);
-    libyuv::RAWToARGB(rgbImage.data, rgbImage.cols * 3,(uint8_t *)argb, rgbImage.cols * 4, rgbImage.cols, rgbImage.rows);
+    if (argb == nullptr) {
+        jenv->DeleteLocalRef(jArgb);
+        return nullptr;
+    }
+
+    uint8_t *argbBytes = reinterpret_cast<uint8_t *>(argb);
+    const int dstStride = width * 4;
+
+    if (image.channels() == 1) {
+        // Recognition frame is linear grayscale; YToARGB applies YUV luma scaling and skews colors.
+        for (int y = 0; y < height; ++y) {
+            const uint8_t *srcRow = image.ptr<uint8_t>(y);
+            uint8_t *dstRow = argbBytes + y * dstStride;
+            for (int x = 0; x < width; ++x) {
+                const uint8_t v = srcRow[x];
+                dstRow[x * 4 + 0] = v;
+                dstRow[x * 4 + 1] = v;
+                dstRow[x * 4 + 2] = v;
+                dstRow[x * 4 + 3] = 255;
+            }
+        }
+    } else if (image.channels() == 3) {
+        // CaptureView() yields RGB (COLOR_YUV2RGB_I420).
+        libyuv::RAWToARGB(image.data, static_cast<int>(image.step[0]), argbBytes, dstStride, width,
+                          height);
+    } else {
+        jenv->ReleaseIntArrayElements(jArgb, (jint *) argb, JNI_ABORT);
+        jenv->DeleteLocalRef(jArgb);
+        return nullptr;
+    }
+
     jenv->ReleaseIntArrayElements(jArgb, (jint *) argb, 0);
-    /*
-    cv::Mat tmp = cv::Mat (rgbImage.rows, rgbImage.cols, CV_8U, new cv:: Scalar(4));
-    cvtColor(rgbImage, tmp, CV_RGB2BGRA, 4);
-    jenv->SetIntArrayRegion(jArgb, 0, size, (const jint *) tmp.data);
-*/
-    jobject jBitmap = jenv->CallStaticObjectMethod(_clazzBitmap, _methodCreateBitmap,
-                                                   jArgb,
-                                                   rgbImage.cols, rgbImage.rows, bitmapConfigObj);
+
+    jobject jBitmap = jenv->CallStaticObjectMethod(_clazzBitmap, _methodCreateBitmap, jArgb, width,
+                                                   height, bitmapConfigObj);
+    jenv->DeleteLocalRef(jArgb);
 
     return jBitmap;
 }

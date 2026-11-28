@@ -40,6 +40,6 @@ private:
     jobject _bitmapConfigArgb8888Obj;
     jobject _bitmapConfigRgb565Obj;
 
-    jobject CreateJBitmap(JNIEnv *jenv, cv::Mat rgbImage, jobject bitmapConfigObj);
+    jobject CreateJBitmap(JNIEnv *jenv, const cv::Mat &image, jobject bitmapConfigObj);
 
 };
