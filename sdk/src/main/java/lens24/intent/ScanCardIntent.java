@@ -78,6 +78,8 @@ public final class ScanCardIntent {
 
         private String mBottomHint;
 
+        private boolean mWatermarkEnabled;
+
         public Builder(Context context) {
             mContext = context;
         }
@@ -171,6 +173,14 @@ public final class ScanCardIntent {
             return this;
         }
 
+        /**
+         * Shows an evaluation watermark on the scan UI. Default: <b>false</b>
+         */
+        public Builder setWatermarkEnabled(boolean enabled) {
+            mWatermarkEnabled = enabled;
+            return this;
+        }
+
         public Intent build() {
             Intent intent = new Intent(mContext, ScanCardActivity.class);
             ScanCardRequest request = new ScanCardRequest(
@@ -182,7 +192,8 @@ public final class ScanCardIntent {
                     mTitle,
                     mManualInputButton,
                     ContextCompat.getColor(mContext, mMainColor == 0 ? R.color.lens24_primary_color : mMainColor),
-                    mBottomHint
+                    mBottomHint,
+                    mWatermarkEnabled
             );
             intent.putExtra(KEY_SCAN_CARD_REQUEST, request);
 

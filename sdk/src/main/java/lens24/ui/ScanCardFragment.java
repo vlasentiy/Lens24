@@ -17,8 +17,10 @@ import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuInflater;
 import android.view.MenuItem;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.view.animation.Animation;
 import android.widget.TextView;
 
@@ -119,6 +121,7 @@ public class ScanCardFragment extends Fragment {
 
         initView(root);
         showMainContent();
+        applyEvaluationWatermark(root);
 
         return root;
     }
@@ -363,6 +366,24 @@ public class ScanCardFragment extends Fragment {
         } else {
             v.vibrate(200);
         }
+    }
+
+    private void applyEvaluationWatermark(View root) {
+        if (!mRequest.isWatermarkEnabled() || !(root instanceof FrameLayout)) {
+            return;
+        }
+        TextView watermark = new TextView(requireContext());
+        watermark.setText(R.string.lens24_evaluation_watermark);
+        watermark.setAlpha(0.35f);
+        watermark.setRotation(-24f);
+        watermark.setTextSize(28f);
+        watermark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+        );
+        ((FrameLayout) root).addView(watermark, params);
     }
 
     private void hide(View view) {

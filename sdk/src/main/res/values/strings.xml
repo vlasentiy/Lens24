@@ -4,4 +4,5 @@
     <string name="lens24_flash_on">Turn flash on</string>
     <string name="lens24_flash_off">Turn flash off</string>
     <string name="lens24_title">Scan card</string>
+    <string name="lens24_evaluation_watermark">Lens24 · Evaluation</string>
 </resources>
