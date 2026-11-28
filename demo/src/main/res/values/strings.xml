@@ -1,30 +1,32 @@
 <resources>
     <string name="app_name">Lens24</string>
 
-    <string name="all_button_next">Next</string>
-    <string name="validate">Validate</string>
-    <string name="demo_validation_success">That\'s all folks!</string>
+    <string name="all_button_next">Get started</string>
 
-    <string name="intro_tagline">Easy way to scan and recognize credit or payment card number, holder name and expiration date offline</string>
+    <string name="intro_tagline">Scan payment cards offline—number, cardholder name, and expiry—right on the device.</string>
     <string name="intro_lottie_content_description">Lens24 card scanning animation</string>
 
-    <string name="card_details_card_title">This is your screen</string>
-    <string name="card_details_subhead">Verify and complete your card information</string>
+    <string name="card_details_card_title">Review card</string>
+    <string name="card_details_subhead">Check each field against your card. Nothing in this demo is sent to a server.</string>
     <string name="card_details_card_number_field_label">Card number</string>
     <string name="card_details_cardholder_field_label">Cardholder name</string>
     <string name="card_details_expiry_date_field_label">Expiry date</string>
     <string name="card_details_captured_image_label">Captured card image</string>
 
-    <string name="validation_error_fill_in_expiry_date">Fill in expiration date</string>
-    <string name="validation_error_invalid_expiry_date">Invalid expiration date</string>
-    <string name="validation_error_fill_in_card_holder_name">Fill in card holder name</string>
-    <string name="validation_error_invalid_card_holder_name">Invalid card holder name</string>
-    <string name="validation_error_fill_in_card_number">Fill in card number</string>
-    <string name="validation_error_invalid_card_number">Invalid card number</string>
-    <string name="scan">Scan card again</string>
+    <string name="scan">Scan again</string>
 
-    <string name="demo_scan_hint">Position your card in this frame</string>
+    <string name="demo_scan_result_scanning_title">Scanning</string>
+    <string name="demo_scan_result_scanning_detail">Complete the scan on the camera screen.</string>
+    <string name="demo_scan_result_success_title">Success</string>
+    <string name="demo_scan_result_cancelled_title">Scan cancelled</string>
+    <string name="demo_scan_result_cancelled_detail">You closed the scanner without saving a card.</string>
+    <string name="demo_scan_result_manual_title">Manual input</string>
+    <string name="demo_scan_result_manual_detail">The user chose manual entry. Fill in the form below in your app.</string>
+    <string name="demo_scan_result_error_title">Scan failed</string>
+    <string name="demo_scan_result_error_detail">Recognition could not finish. Try again or enter the card manually.</string>
+
+    <string name="demo_scan_hint">Hold your card inside the frame</string>
     <string name="demo_scan_toolbar_title">Scan card</string>
-    <string name="demo_scan_manual_input">Manual input</string>
-    <string name="demo_scan_bottom_hint">and wait for a moment</string>
+    <string name="demo_scan_manual_input">Enter manually</string>
+    <string name="demo_scan_bottom_hint">Processing stays on your device</string>
 </resources>

@@ -54,6 +54,11 @@ android {
         buildConfig = true
     }
 
+    androidResources {
+        // Lottie reads zip via ZipInputStream; do not store-compress in APK.
+        noCompress 'zip'
+    }
+
     namespace = 'demo'
 }
 
@@ -63,6 +68,7 @@ dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
     implementation project(path: ":sdk")
     implementation "androidx.appcompat:appcompat:$rootProject.ext.appCompatVersion"
+    implementation "androidx.activity:activity:1.10.1"
     implementation "androidx.constraintlayout:constraintlayout:$rootProject.ext.constraintlayoutVersion"
     implementation "com.google.android.material:material:$rootProject.ext.materialVersion"
     implementation "com.airbnb.android:lottie:$rootProject.ext.lottieVersion"

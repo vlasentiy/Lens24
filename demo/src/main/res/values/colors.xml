@@ -1,18 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="colorPrimary">#8DC641</color>
+    <!-- Material 3 green (Android brand–aligned), light theme -->
+    <color name="colorPrimary">#1B6D32</color>
     <color name="colorOnPrimary">#FFFFFF</color>
-    <color name="colorPrimaryContainer">#E8F5D6</color>
-    <color name="colorOnPrimaryContainer">#1F3700</color>
-    <color name="colorSecondary">#5A7A2E</color>
+    <color name="colorPrimaryContainer">#A8F5B4</color>
+    <color name="colorOnPrimaryContainer">#00210A</color>
+    <color name="colorSecondary">#4F6354</color>
     <color name="colorOnSecondary">#FFFFFF</color>
-    <color name="colorSecondaryContainer">#DEEEBC</color>
-    <color name="colorOnSecondaryContainer">#1A2E0A</color>
-    <color name="colorSurface">#FFFBFE</color>
-    <color name="colorSurfaceVariant">#E7E0EC</color>
-    <color name="colorOnSurface">#1C1B1F</color>
-    <color name="colorOnSurfaceVariant">#49454F</color>
-    <color name="colorOutline">#79747E</color>
-    <color name="lens24_primary_color">#8DC641</color>
-    <color name="lens24_primary_color2">#98FBCB</color>
+    <color name="colorSecondaryContainer">#D2E8D7</color>
+    <color name="colorOnSecondaryContainer">#0C1F14</color>
+    <color name="colorTertiary">#3B6470</color>
+    <color name="colorOnTertiary">#FFFFFF</color>
+    <color name="colorTertiaryContainer">#BEEAF7</color>
+    <color name="colorOnTertiaryContainer">#001F28</color>
+    <color name="colorError">#BA1A1A</color>
+    <color name="colorOnError">#FFFFFF</color>
+    <color name="colorErrorContainer">#FFDAD6</color>
+    <color name="colorOnErrorContainer">#410002</color>
+    <color name="colorSurface">#F7FBF7</color>
+    <color name="colorOnSurface">#181D18</color>
+    <color name="colorSurfaceVariant">#DCE5DC</color>
+    <color name="colorOnSurfaceVariant">#414941</color>
+    <color name="colorOutline">#717971</color>
+    <color name="colorOutlineVariant">#C0C9C0</color>
+    <color name="colorSurfaceContainerLow">#F0F5F0</color>
+    <color name="colorSurfaceContainerHigh">#E6ECE6</color>
+    <color name="lens24_primary_color">#1B6D32</color>
+    <color name="lens24_primary_color2">#3DDC84</color>
 </resources>

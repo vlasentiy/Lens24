@@ -14,8 +14,11 @@ public class IntroActivity extends AppCompatActivity {
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
+        DemoUiHelper.configureWindow(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_intro);
+        DemoUiHelper.applySystemBarPadding(findViewById(R.id.intro_root), true, false);
+        DemoUiHelper.applySystemBarPadding(findViewById(R.id.intro_bottom_bar), false, true);
         MobileAds.initialize(this, initializationStatus -> {
         });
         findViewById(R.id.button_next).setOnClickListener(view -> goToCardDetails());

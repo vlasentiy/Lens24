@@ -3,13 +3,11 @@ package demo;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.os.Bundle;
-import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.TextView;
-import android.widget.Toast;
+import com.google.android.material.card.MaterialCardView;
 import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultCallback;
 import androidx.activity.result.ActivityResultLauncher;
@@ -22,11 +20,6 @@ import com.google.android.gms.ads.AdRequest;
 import com.google.android.gms.ads.AdView;
 import com.google.android.material.imageview.ShapeableImageView;
 import com.google.android.material.textfield.TextInputLayout;
-import demo.validation.CardExpiryDateValidator;
-import demo.validation.CardHolderValidator;
-import demo.validation.CardNumberValidator;
-import demo.validation.ValidationResult;
-import demo.widget.CardNumberEditText;
 import lens24.intent.Card;
 import lens24.intent.ScanCardCallback;
 import demo.BuildConfig;
@@ -43,52 +36,74 @@ public class CardDetailsActivity extends AppCompatActivity {
 
     private ShapeableImageView mCardImagePreview;
 
-    private ViewGroup mCardImageContainer;
+    private MaterialCardView mCardImageCard;
 
-    private TextView mCardImageLabel;
-
-    private CardNumberValidator mCardNumberValidator;
-    private CardHolderValidator mCardHolderValidator;
-    private CardExpiryDateValidator mExpiryDateValidator;
+    private DemoScanResultBinder mScanResultBinder;
 
     private final ActivityResultCallback<ActivityResult> activityResultCallback = new ScanCardCallback.Builder()
-            .setOnSuccess(this::setCard)
-            .setOnBackPressed(() -> { /* host app hook */ })
-            .setOnManualInput(() -> { /* host app hook */ })
-            .setOnError(() -> { /* host app hook */ })
+            .setOnSuccess(this::onScanSuccess)
+            .setOnBackPressed(this::onScanCancelled)
+            .setOnManualInput(this::onScanManualInput)
+            .setOnError(this::onScanError)
             .build();
     private final ActivityResultLauncher<Intent> startActivityIntent =
             registerForActivityResult(
                     new ActivityResultContracts.StartActivityForResult(),
                     activityResultCallback);
 
+    private void onScanSuccess(@NonNull Card card, @Nullable Bitmap bitmap) {
+        setCard(card, bitmap);
+        mScanResultBinder.showSuccess(this);
+    }
+
+    private void onScanCancelled() {
+        mScanResultBinder.showCancelled(this);
+    }
+
+    private void onScanManualInput() {
+        mScanResultBinder.showManualInput(this);
+    }
+
+    private void onScanError() {
+        mScanResultBinder.showError(this);
+    }
+
     private void setCard(@NonNull Card card, @Nullable Bitmap bitmap) {
         mCardNumberField.getEditText().setText(card.getCardNumber());
         mCardholderField.getEditText().setText(card.getCardHolderName());
         mExpiryField.getEditText().setText(card.getExpirationDate());
-        setValidationResult(ValidationResult.empty());
         showCapturedCardImage(bitmap);
+    }
+
+    private void resetScanResult() {
+        mCardNumberField.getEditText().setText("");
+        mCardholderField.getEditText().setText("");
+        mExpiryField.getEditText().setText("");
+        showCapturedCardImage(null);
+        mScanResultBinder.showScanning(this);
     }
 
     private void showCapturedCardImage(@Nullable Bitmap bitmap) {
         if (bitmap != null) {
             mCardImagePreview.setImageBitmap(bitmap);
-            mCardImageLabel.setVisibility(View.VISIBLE);
-            mCardImageContainer.setVisibility(View.VISIBLE);
+            mCardImageCard.setVisibility(View.VISIBLE);
         } else {
             mCardImagePreview.setImageDrawable(null);
-            mCardImageLabel.setVisibility(View.GONE);
-            mCardImageContainer.setVisibility(View.GONE);
+            mCardImageCard.setVisibility(View.GONE);
         }
     }
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
+        DemoUiHelper.configureWindow(this);
         super.onCreate(savedInstanceState);
         if (!BuildConfig.DEBUG) {
             getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
         }
         setContentView(R.layout.activity_card_details);
+        DemoUiHelper.applySystemBarPadding(findViewById(R.id.demo_app_bar), true, false);
+        DemoUiHelper.applySystemBarPadding(findViewById(R.id.card_details_bottom_bar), false, true);
+        DemoUiHelper.applyKeyboardPadding(findViewById(R.id.card_details_scroll));
 
         AdView mAdView = findViewById(R.id.adView);
         mAdView.loadAd(new AdRequest.Builder().build());
@@ -98,8 +113,11 @@ public class CardDetailsActivity extends AppCompatActivity {
         mCardholderField = findViewById(R.id.cardholder_field);
         mExpiryField = findViewById(R.id.expiry_date_field);
         mCardImagePreview = findViewById(R.id.card_image_preview);
-        mCardImageContainer = findViewById(R.id.card_image_container);
-        mCardImageLabel = findViewById(R.id.card_image_label);
+        mCardImageCard = findViewById(R.id.card_image_card);
+        MaterialCardView scanResultCard = findViewById(R.id.scan_result_card);
+        TextView scanResultHeadline = findViewById(R.id.scan_result_headline);
+        TextView scanResultDetail = findViewById(R.id.scan_result_detail);
+        mScanResultBinder = new DemoScanResultBinder(scanResultCard, scanResultHeadline, scanResultDetail);
         DemoToolbarHelper.setup(this, mToolbar);
 
         findViewById(R.id.scan_button).setOnClickListener(view -> scanCard());
@@ -110,62 +128,16 @@ public class CardDetailsActivity extends AppCompatActivity {
     }
 
     private void scanCard() {
+        resetScanResult();
         startActivityIntent.launch(DemoScanCardIntentFactory.create(this));
     }
 
     @Override
-    public boolean onCreateOptionsMenu(Menu menu) {
-        getMenuInflater().inflate(R.menu.demo_card_details_menu, menu);
-        return true;
-    }
-
-    @Override
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
-        int itemId = item.getItemId();
-        if (itemId == R.id.action_validate) {
-            validateAndShowResult();
-            return true;
-        }
-        if (itemId == android.R.id.home) {
+        if (item.getItemId() == android.R.id.home) {
             finish();
             return true;
         }
         return super.onOptionsItemSelected(item);
-    }
-
-    private void validateAndShowResult() {
-        Card card = readForm();
-        ValidationResult validationResult = validateForm(card);
-        setValidationResult(validationResult);
-        if (validationResult.isValid()) {
-            Toast.makeText(this, R.string.demo_validation_success, Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    private Card readForm() {
-        String cardNumber = ((CardNumberEditText) mCardNumberField.getEditText()).getCardNumber();
-        String holder = mCardholderField.getEditText().getText().toString();
-        String expiryDate = mExpiryField.getEditText().getText().toString();
-        return new Card(cardNumber, holder, expiryDate);
-    }
-
-    private ValidationResult validateForm(Card card) {
-        if (mCardNumberValidator == null) {
-            mCardNumberValidator = new CardNumberValidator();
-            mExpiryDateValidator = new CardExpiryDateValidator();
-            mCardHolderValidator = new CardHolderValidator();
-        }
-
-        ValidationResult results = new ValidationResult(3);
-        results.put(R.id.card_number_field, mCardNumberValidator.validate(card.getCardNumber()));
-        results.put(R.id.cardholder_field, mCardHolderValidator.validate(card.getCardHolderName()));
-        results.put(R.id.expiry_date_field, mExpiryDateValidator.validate(card.getExpirationDate()));
-        return results;
-    }
-
-    private void setValidationResult(ValidationResult result) {
-        mCardNumberField.setError(result.getMessage(R.id.card_number_field, getResources()));
-        mCardholderField.setError(result.getMessage(R.id.cardholder_field, getResources()));
-        mExpiryField.setError(result.getMessage(R.id.expiry_date_field, getResources()));
     }
 }
