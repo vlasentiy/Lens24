@@ -3,7 +3,7 @@
 
     <string name="all_button_next">Next</string>
     <string name="validate">Validate</string>
-
+    <string name="demo_validation_success">That\'s all folks!</string>
 
     <string name="intro_tagline">Easy way to scan and recognize credit or payment card number, holder name and expiration date offline</string>
 
@@ -22,9 +22,8 @@
     <string name="validation_error_invalid_card_number">Invalid card number</string>
     <string name="scan">Scan card again</string>
 
-    <string name="lens24_hint_position_card_in_frame">Position your card in this frame</string>
-    <string name="lens24_button_enter_card_number">Enter card details manually</string>
-    <string name="lens24_toggle_flash">Toggle flash</string>
-    <string name="lens24_title">Scan card</string>
-
+    <string name="demo_scan_hint">Position your card in this frame</string>
+    <string name="demo_scan_toolbar_title">Scan card</string>
+    <string name="demo_scan_manual_input">Manual input</string>
+    <string name="demo_scan_bottom_hint">and wait for a moment</string>
 </resources>
