@@ -1,5 +1,6 @@
 package lens24.camera;
 
+import android.content.Context;
 import android.graphics.Rect;
 import android.util.Log;
 import android.view.Display;
@@ -7,6 +8,7 @@ import android.view.Surface;
 
 import androidx.annotation.Nullable;
 import androidx.annotation.RestrictTo;
+import lens24.ndk.DisplayHelper;
 import lens24.sdk.BuildConfig;
 
 @RestrictTo(RestrictTo.Scope.LIBRARY)
@@ -35,8 +37,16 @@ public final class OrientationHelper {
         return result;
     }
 
+    public static int getDisplayRotationDegrees(Context context) {
+        return DisplayHelper.getDisplayRotationDegrees(context);
+    }
+
     public static int getDisplayRotationDegrees(Display display) {
         return getDisplayRotationDegrees(display.getRotation());
+    }
+
+    public static int getDisplayRotation(Context context) {
+        return DisplayHelper.getDisplay(context).getRotation();
     }
 
     public static int getDisplayRotationDegrees(int surfaceRotationVal) {

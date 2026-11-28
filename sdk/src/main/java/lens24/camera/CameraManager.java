@@ -4,9 +4,7 @@ import android.content.Context;
 import android.graphics.SurfaceTexture;
 import android.util.Log;
 import android.util.Size;
-import android.view.Display;
 import android.view.Surface;
-import android.view.WindowManager;
 import android.os.Looper;
 
 import androidx.annotation.Nullable;
@@ -117,8 +115,7 @@ class CameraManager {
     }
 
     public int calculateDataRotation() {
-        Display display = ((WindowManager) mAppContext.getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay();
-        return CameraUtils.getBackCameraDataRotation(display, mAppContext);
+        return CameraUtils.getBackCameraDataRotation(mAppContext);
     }
 
     public CameraCapabilities getCameraCapabilities() {
@@ -273,8 +270,7 @@ class CameraManager {
     }
 
     private int getDisplayRotation() {
-        Display display = ((WindowManager) mAppContext.getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay();
-        return display.getRotation();
+        return OrientationHelper.getDisplayRotation(mAppContext);
     }
 
     private void openCameraInternal() throws Exception {

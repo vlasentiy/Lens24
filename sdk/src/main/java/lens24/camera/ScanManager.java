@@ -5,10 +5,8 @@ import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.hardware.*;
 import android.util.Log;
-import android.view.Display;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
-import android.view.WindowManager;
 import androidx.annotation.MainThread;
 import androidx.annotation.Nullable;
 import androidx.annotation.RestrictTo;
@@ -35,6 +33,9 @@ public final class ScanManager {
     private final @RecognitionConstants.RecognitionMode int mRecognitionMode;
 
     private final Context mAppContext;
+
+    /** Activity (or other visual) context for display metrics; not retained as Application. */
+    private final Context mDisplayContext;
 
     private final Callbacks mCallbacks;
 
@@ -75,15 +76,15 @@ public final class ScanManager {
         if (recognitionMode == 0) recognitionMode = DEFAULT_RECOGNITION_MODE;
         mRecognitionMode = recognitionMode;
         mAppContext = context.getApplicationContext();
+        mDisplayContext = context;
         mCallbacks = callbacks;
         mPreviewLayout = previewLayout;
         mRecognitionCore = RecognitionCore.getInstance(mAppContext);
         mHandler = new ScanManagerHandler(this);
 
-        Display display = getDisplay();
         mDisplayConfiguration = new DisplayConfigurationImpl();
         mDisplayConfiguration.setCameraParameters(CameraUtils.getBackCameraSensorOrientation(mAppContext));
-        mDisplayConfiguration.setDisplayParameters(display);
+        mDisplayConfiguration.setDisplayParameters(mDisplayContext);
         mRecognitionCore.setDisplayConfiguration(mDisplayConfiguration);
 
         SurfaceHolder sh = getSurfaceView().getHolder();
@@ -159,13 +160,13 @@ public final class ScanManager {
         mRecognitionCore.resetResult();
 
         RenderThread.RenderHandler handler = mRenderThread.getHandler();
-        handler.sendOrientationChanged(CameraUtils.getBackCameraDataRotation(getDisplay(), mAppContext));
+        handler.sendOrientationChanged(CameraUtils.getBackCameraDataRotation(mDisplayContext));
         handler.sendUnfreeze();
 
         mPreviewLayout.setOnWindowFocusChangedListener((view, hasWindowFocus) -> setRecognitionCoreIdle(!hasWindowFocus));
 
         startShakeDetector();
-        mWindowRotationListener.register(mAppContext, getDisplay(), () -> refreshDisplayOrientation());
+        mWindowRotationListener.register(mAppContext, DisplayHelper.getDisplay(mDisplayContext), () -> refreshDisplayOrientation());
         getCardDetectionStateView().setRecognitionResult(RecognitionResult.empty());
         setRecognitionCoreIdle(false);
     }
@@ -214,10 +215,6 @@ public final class ScanManager {
         return mPreviewLayout.getDetectionStateOverlay();
     }
 
-    private Display getDisplay() {
-        return ((WindowManager)mAppContext.getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay();
-    }
-
     public void resetResult() {
         if (DBG) Log.d(TAG, "resetResult()");
         mRecognitionCore.resetResult();
@@ -231,11 +228,10 @@ public final class ScanManager {
 
     private void refreshDisplayOrientation() {
         if (DBG) Log.d(TAG, "refreshDisplayOrientation()");
-        final Display display = getDisplay();
-        mDisplayConfiguration.setDisplayParameters(display);
+        mDisplayConfiguration.setDisplayParameters(mDisplayContext);
         mRecognitionCore.setDisplayConfiguration(mDisplayConfiguration);
         if (mRenderThread != null) {
-            int rotation = CameraUtils.getBackCameraDataRotation(display, mAppContext);
+            int rotation = CameraUtils.getBackCameraDataRotation(mDisplayContext);
             mRenderThread.getHandler().sendOrientationChanged(rotation);
         }
     }
@@ -264,7 +260,7 @@ public final class ScanManager {
                 90, null);
 
         mPreviewLayout.setCameraParameters(previewSizeWidth, previewSizeHeight,
-                CameraUtils.getBackCameraDataRotation(getDisplay(), mAppContext),
+                CameraUtils.getBackCameraDataRotation(mDisplayContext),
                 cardCameraRect);
     }
 

@@ -7,7 +7,6 @@ import android.hardware.camera2.CameraManager;
 import android.hardware.camera2.params.StreamConfigurationMap;
 import android.text.TextUtils;
 import android.util.Size;
-import android.view.Display;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -156,13 +155,13 @@ public final class CameraUtils {
         }
     }
 
-    public static int getBackCameraDataRotation(Display display, Context context) {
-        return getCameraDataRotation(display, getBackCameraSensorOrientation(context), false);
+    public static int getBackCameraDataRotation(Context context) {
+        return getCameraDataRotation(context, getBackCameraSensorOrientation(context), false);
     }
 
     // http://www.wordsaretoys.com/2013/10/25/roll-that-camera-zombie-rotation-and-coversion-from-yv12-to-yuv420planar/
-    private static int getCameraDataRotation(Display display, int cameraOrientation, boolean compensateMirror) {
-        int rotation = OrientationHelper.getDisplayRotationDegrees(display);
+    private static int getCameraDataRotation(Context context, int cameraOrientation, boolean compensateMirror) {
+        int rotation = OrientationHelper.getDisplayRotationDegrees(context);
         return OrientationHelper.getCameraRotationToNatural(rotation, cameraOrientation, compensateMirror);
     }
 
