@@ -6,6 +6,7 @@
     <string name="demo_validation_success">That\'s all folks!</string>
 
     <string name="intro_tagline">Easy way to scan and recognize credit or payment card number, holder name and expiration date offline</string>
+    <string name="intro_lottie_content_description">Lens24 card scanning animation</string>
 
     <string name="card_details_card_title">This is your screen</string>
     <string name="card_details_subhead">Verify and complete your card information</string>
