@@ -75,7 +75,7 @@ public final class DisplayHelper {
 
         DisplayMetrics dm = new DisplayMetrics();
         if (!fillWindowMetrics(context, dm)) {
-            display.getMetrics(dm);
+            readDisplaySize(display, dm);
         }
 
         switch (rotation) {
@@ -111,6 +111,29 @@ public final class DisplayHelper {
             }
         }
         WindowManager wm = (WindowManager) appContext.getSystemService(Context.WINDOW_SERVICE);
+        if (wm == null) {
+            throw new IllegalStateException("No display available");
+        }
+        return getDisplayFromWindowManager(wm);
+    }
+
+    private static void readDisplaySize(Display display, DisplayMetrics dm) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            Display.Mode mode = display.getMode();
+            dm.widthPixels = mode.getPhysicalWidth();
+            dm.heightPixels = mode.getPhysicalHeight();
+            return;
+        }
+        readDisplaySizeLegacy(display, dm);
+    }
+
+    @SuppressWarnings("deprecation")
+    private static void readDisplaySizeLegacy(Display display, DisplayMetrics dm) {
+        display.getMetrics(dm);
+    }
+
+    @SuppressWarnings("deprecation")
+    private static Display getDisplayFromWindowManager(WindowManager wm) {
         return wm.getDefaultDisplay();
     }
 

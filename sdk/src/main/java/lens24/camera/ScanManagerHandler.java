@@ -1,6 +1,7 @@
 package lens24.camera;
 
 import android.os.Handler;
+import android.os.Looper;
 import android.os.Message;
 import androidx.annotation.RestrictTo;
 import android.util.Log;
@@ -38,6 +39,7 @@ public final class ScanManagerHandler extends Handler {
     private WeakReference<ScanManager> mWeakScanManager;
 
     public ScanManagerHandler(ScanManager manager) {
+        super(Looper.getMainLooper());
         mWeakScanManager = new WeakReference<>(manager);
     }
 

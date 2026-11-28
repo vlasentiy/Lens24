@@ -1,12 +1,13 @@
 package lens24.utils;
 
 import android.content.Intent;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.Parcelable;
 
 import androidx.annotation.Nullable;
 import androidx.annotation.RestrictTo;
+import androidx.core.content.IntentCompat;
+import androidx.core.os.BundleCompat;
 
 @RestrictTo(RestrictTo.Scope.LIBRARY)
 public final class IntentUtils {
@@ -16,10 +17,7 @@ public final class IntentUtils {
 
     @Nullable
     public static <T extends Parcelable> T getParcelableExtra(Intent intent, String key, Class<T> clazz) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            return intent.getParcelableExtra(key, clazz);
-        }
-        return intent.getParcelableExtra(key);
+        return IntentCompat.getParcelableExtra(intent, key, clazz);
     }
 
     @Nullable
@@ -27,9 +25,6 @@ public final class IntentUtils {
         if (bundle == null) {
             return null;
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            return bundle.getParcelable(key, clazz);
-        }
-        return bundle.getParcelable(key);
+        return BundleCompat.getParcelable(bundle, key, clazz);
     }
 }

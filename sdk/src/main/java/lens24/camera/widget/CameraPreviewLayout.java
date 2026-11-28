@@ -1,6 +1,7 @@
 package lens24.camera.widget;
 
 import android.annotation.SuppressLint;
+import android.os.Build;
 import android.content.Context;
 import android.content.res.TypedArray;
 import android.graphics.Rect;
@@ -17,7 +18,6 @@ import java.util.List;
 
 import androidx.annotation.RestrictTo;
 import androidx.core.view.GravityCompat;
-import androidx.core.view.ViewCompat;
 import lens24.sdk.R;
 import lens24.utils.Constants;
 
@@ -75,7 +75,7 @@ public final class CameraPreviewLayout extends FrameLayout {
         mDetectionStateOverlay.setCameraParameters(previewSizeWidth, previewSizeHeight, rotation, cardFrame);
 
         boolean changed = mCardFrame.setCameraParameters(previewSizeWidth, previewSizeHeight, rotation, cardFrame);
-        if (changed && !ViewCompat.isInLayout(this)) requestLayout();
+        if (changed && !isInLayoutCompat(this)) requestLayout();
     }
 
     public void setMainColor(int mainColor) {
@@ -86,7 +86,7 @@ public final class CameraPreviewLayout extends FrameLayout {
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         if (mCardFrame.setViewSize(w, h)) {
-            if (!ViewCompat.isInLayout(this)) requestLayout();
+            if (!isInLayoutCompat(this)) requestLayout();
         }
     }
 
@@ -160,7 +160,7 @@ public final class CameraPreviewLayout extends FrameLayout {
             if (child.getVisibility() == GONE
                     || lp.cardGravity == LayoutParams.UNSPECIFIED_CARD_GRAVITY) continue;
 
-            final int layoutDirection = ViewCompat.getLayoutDirection(this);
+            final int layoutDirection = getLayoutDirection();
             final int childWidth = child.getMeasuredWidth();
             final int childHeight = child.getMeasuredHeight();
 
@@ -289,5 +289,17 @@ public final class CameraPreviewLayout extends FrameLayout {
         public LayoutParams(ViewGroup.LayoutParams source) {
             super(source);
         }
+    }
+
+    private static boolean isInLayoutCompat(View view) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            return view.isInLayout();
+        }
+        return isInLayoutLegacy(view);
+    }
+
+    @SuppressWarnings("deprecation")
+    private static boolean isInLayoutLegacy(View view) {
+        return androidx.core.view.ViewCompat.isInLayout(view);
     }
 }

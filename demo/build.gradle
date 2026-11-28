@@ -25,18 +25,18 @@ android {
     }
     buildTypes {
         release {
-            minifyEnabled true
+            minifyEnabled = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             resValue 'string', "adUnitId", adUnitId
             resValue 'string', "adMobApiKey", adMobApiKey
             // SDK showcase app: debug keystore unless demoRelease* is set in private.properties
-            signingConfig project.hasProperty('demoReleaseStoreFile')
+            signingConfig = project.hasProperty('demoReleaseStoreFile')
                     ? signingConfigs.release
                     : signingConfigs.debug
         }
         debug {
-            minifyEnabled false
-            jniDebuggable true
+            minifyEnabled = false
+            jniDebuggable = true
             resValue 'string', "adUnitId", adUnitIdDebug
             resValue 'string', "adMobApiKey", adMobApiKeyDebug
         }
@@ -52,6 +52,7 @@ android {
 
     buildFeatures {
         buildConfig = true
+        resValues = true
     }
 
     androidResources {

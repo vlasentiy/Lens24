@@ -5,6 +5,7 @@ import android.content.Context;
 import android.hardware.display.DisplayManager;
 import android.os.Build;
 import android.os.Handler;
+import android.os.Looper;
 import androidx.annotation.RestrictTo;
 import android.util.Log;
 import android.view.Display;
@@ -101,7 +102,7 @@ public final class WindowRotationListener {
         private int mDisplayId;
 
         public ImplApi17() {
-            mHandler = new Handler();
+            mHandler = new Handler(Looper.getMainLooper());
         }
 
         @Override

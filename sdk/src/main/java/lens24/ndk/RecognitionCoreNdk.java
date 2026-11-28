@@ -105,7 +105,7 @@ final class RecognitionCoreNdk implements RecognitionCoreImpl {
         }
 
         public TorchStatusListenerHandler(TorchStatusListener listener) {
-            super();
+            super(Looper.getMainLooper());
             mListener = listener;
         }
 

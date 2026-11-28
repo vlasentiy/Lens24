@@ -90,7 +90,7 @@ public final class RenderThread extends Thread {
     public void run() {
         Looper.prepare();
 
-        if (DBG) Log.d(TAG, "Thread started. TID: " + Thread.currentThread().getId());
+        if (DBG) Log.d(TAG, "Thread started. TID: " + Thread.currentThread().threadId());
 
         // We need to create the Handler before reporting ready.
         mHandler = new RenderHandler(this);
@@ -140,7 +140,7 @@ public final class RenderThread extends Thread {
 
             mMainHandler.sendOpenCameraError(e);
 
-            if (DBG) Log.d(TAG, "Thread finished. TID: " + Thread.currentThread().getId());
+            if (DBG) Log.d(TAG, "Thread finished. TID: " + Thread.currentThread().threadId());
             synchronized (mStartLock) {
                 mReady = false;
                 mStartLock.notify();
@@ -160,7 +160,7 @@ public final class RenderThread extends Thread {
 
             releaseEglCore();
 
-            if (DBG) Log.d(TAG, "Thread finished. TID: " + Thread.currentThread().getId());
+            if (DBG) Log.d(TAG, "Thread finished. TID: " + Thread.currentThread().threadId());
             synchronized (mStartLock) {
                 mReady = false;
             }
@@ -416,6 +416,7 @@ public final class RenderThread extends Thread {
          * Call from render thread.
          */
         public RenderHandler(RenderThread rt) {
+            super(Looper.myLooper());
             mWeakRenderThread = new WeakReference<>(rt);
         }
 

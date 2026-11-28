@@ -82,7 +82,7 @@ class ProcessFrameThread extends Thread {
     public void run() {
         byte[] data;
 
-        if (DBG) Log.d(TAG, "Thread started. TID: " + Thread.currentThread().getId());
+        if (DBG) Log.d(TAG, "Thread started. TID: " + Thread.currentThread().threadId());
 
         WHILE_TRUE: while (true) {
             synchronized (mLock) {
@@ -123,7 +123,7 @@ class ProcessFrameThread extends Thread {
             mCallbacks.onFrameProcessed(borders);
         }
 
-        if (DBG) Log.d(TAG, "Thread finished. TID: " + Thread.currentThread().getId());
+        if (DBG) Log.d(TAG, "Thread finished. TID: " + Thread.currentThread().threadId());
     }
 
     private void tickFps(byte data[]) {

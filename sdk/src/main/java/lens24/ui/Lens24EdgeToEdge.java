@@ -1,7 +1,6 @@
 package lens24.ui;
 
 import android.graphics.Color;
-import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -32,12 +31,6 @@ final class Lens24EdgeToEdge {
         SystemBarStyle barStyle = SystemBarStyle.dark(Color.TRANSPARENT);
         EdgeToEdge.enable(activity, barStyle, barStyle);
         Window window = activity.getWindow();
-        window.setStatusBarColor(Color.TRANSPARENT);
-        window.setNavigationBarColor(Color.TRANSPARENT);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            window.setStatusBarContrastEnforced(false);
-            window.setNavigationBarContrastEnforced(false);
-        }
         WindowInsetsControllerCompat insetsController = WindowCompat.getInsetsController(
                 window,
                 window.getDecorView()

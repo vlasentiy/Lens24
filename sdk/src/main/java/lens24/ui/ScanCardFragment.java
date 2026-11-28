@@ -8,6 +8,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.os.VibratorManager;
 import android.text.TextUtils;
 import android.transition.Fade;
 import android.transition.Transition;
@@ -35,6 +36,8 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.google.android.material.appbar.AppBarLayout;
 import com.google.android.material.appbar.MaterialToolbar;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.MenuProvider;
+import androidx.lifecycle.Lifecycle;
 import com.google.android.material.button.MaterialButton;
 import androidx.fragment.app.Fragment;
 import lens24.camera.CameraCapabilities;
@@ -57,6 +60,11 @@ public class ScanCardFragment extends Fragment {
     public static final String TAG = "ScanCardFragment";
 
     private CameraPreviewLayout mCameraPreviewLayout;
+
+    private MaterialToolbar mToolbar;
+
+    @Nullable
+    private MenuProvider mFlashMenuProvider;
 
     private MaterialButton bManual;
 
@@ -155,7 +163,7 @@ public class ScanCardFragment extends Fragment {
                 isFlashSupported = cameraCapabilities.isFlashSupported;
                 if (getView() == null) return;
                 mCameraPreviewLayout.setBackground(null);
-                setHasOptionsMenu(isFlashSupported);
+                updateFlashMenuVisibility(isFlashSupported);
             }
 
             @Override
@@ -303,7 +311,7 @@ public class ScanCardFragment extends Fragment {
     }
 
     private void initToolbar(View view) {
-        MaterialToolbar mToolbar = view.findViewById(R.id.lens24_toolbar);
+        mToolbar = view.findViewById(R.id.lens24_toolbar);
         CharSequence title = mRequest.getTitle() == null ? "" : mRequest.getTitle();
         mToolbar.setTitle(title);
         AppCompatActivity appCompatActivity = ((AppCompatActivity) getActivity());
@@ -321,25 +329,44 @@ public class ScanCardFragment extends Fragment {
             }
             requireActivity().finish();
         });
-
-        mToolbar.setOnMenuItemClickListener(item -> {
-            if (item.getItemId() == R.id.flash) {
-                if (mScanManager != null) mScanManager.toggleFlash();
-            }
-
-            return false;
-        });
     }
 
-    @Override
-    public void onCreateOptionsMenu(@NonNull Menu menu, @NonNull MenuInflater inflater) {
-        inflater.inflate(R.menu.lens24_menu, menu);
-        toolbarMenu = menu;
-        MenuItem flashItem = menu.findItem(R.id.flash);
-        if (flashItem != null) {
-            updateFlashMenuItem(flashItem, false);
+    private void updateFlashMenuVisibility(boolean visible) {
+        if (mToolbar == null) {
+            return;
         }
-        super.onCreateOptionsMenu(menu, inflater);
+        if (visible) {
+            if (mFlashMenuProvider != null) {
+                return;
+            }
+            mFlashMenuProvider = new MenuProvider() {
+                @Override
+                public void onCreateMenu(@NonNull Menu menu, @NonNull MenuInflater inflater) {
+                    inflater.inflate(R.menu.lens24_menu, menu);
+                    toolbarMenu = menu;
+                    MenuItem flashItem = menu.findItem(R.id.flash);
+                    if (flashItem != null) {
+                        updateFlashMenuItem(flashItem, false);
+                    }
+                }
+
+                @Override
+                public boolean onMenuItemSelected(@NonNull MenuItem menuItem) {
+                    if (menuItem.getItemId() == R.id.flash) {
+                        if (mScanManager != null) {
+                            mScanManager.toggleFlash();
+                        }
+                        return true;
+                    }
+                    return false;
+                }
+            };
+            mToolbar.addMenuProvider(mFlashMenuProvider, getViewLifecycleOwner(), Lifecycle.State.RESUMED);
+        } else if (mFlashMenuProvider != null) {
+            mToolbar.removeMenuProvider(mFlashMenuProvider);
+            mFlashMenuProvider = null;
+            toolbarMenu = null;
+        }
     }
 
     private void updateFlashMenuItem(@NonNull MenuItem menuItem, boolean torchOn) {
@@ -372,15 +399,30 @@ public class ScanCardFragment extends Fragment {
         if (mListener != null) mListener.onScanCardFinished(card, cardImage);
     }
 
+    @SuppressWarnings("deprecation")
+    private static Vibrator getLegacyVibrator(Context context) {
+        return (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
+    }
+
     private void vibrate() {
         Context context = getContext();
-        if (context == null) return;
-        Vibrator v = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            v.vibrate(VibrationEffect.createOneShot(200, VibrationEffect.DEFAULT_AMPLITUDE));
-        } else {
-            v.vibrate(200);
+        if (context == null) {
+            return;
         }
+        Vibrator vibrator;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            VibratorManager vibratorManager = (VibratorManager) context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+            if (vibratorManager == null) {
+                return;
+            }
+            vibrator = vibratorManager.getDefaultVibrator();
+        } else {
+            vibrator = getLegacyVibrator(context);
+        }
+        if (vibrator == null || !vibrator.hasVibrator()) {
+            return;
+        }
+        vibrator.vibrate(VibrationEffect.createOneShot(200, VibrationEffect.DEFAULT_AMPLITUDE));
     }
 
     private void applyEvaluationWatermark(View root) {

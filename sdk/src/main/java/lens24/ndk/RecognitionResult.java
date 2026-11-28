@@ -4,8 +4,10 @@ import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.os.Parcel;
 import android.os.Parcelable;
+
 import androidx.annotation.Nullable;
 import androidx.annotation.RestrictTo;
+import androidx.core.os.ParcelCompat;
 
 import java.util.Objects;
 
@@ -171,7 +173,7 @@ public final class RecognitionResult implements Parcelable {
         this.date = in.readString();
         this.name = in.readString();
         this.nameRaw = in.readString();
-        this.numberImageRect = in.readParcelable(Rect.class.getClassLoader());
+        this.numberImageRect = ParcelCompat.readParcelable(in, Rect.class.getClassLoader(), Rect.class);
         this.cardImage = null;
     }
 
