@@ -1,11 +1,6 @@
-//
-//  RecognitionCore.cpp
-//  CardRecognizer
-//
-//
 
 #include <thread>
-#include <unistd.h>
+#include <utility>
 
 #include "RecognitionCore.h"
 #include "IServiceContainer.h"
@@ -22,25 +17,34 @@
 
 #define kDateRecognitionAttempts  5
 
-static int dateRecognitionAttemptsCount = 0;
-
 bool IRecognitionCore::GetInstance(shared_ptr<IRecognitionCore> &recognitionCore,
                                    const shared_ptr<IRecognitionCoreDelegate>& recognitionDelegate,
-                                   const shared_ptr<ITorchDelegate>& torchDelegate)
+                                   const shared_ptr<ITorchDelegate>& torchDelegate, int bytesPerRow)
 {
-    recognitionCore = make_shared<CRecognitionCore>(recognitionDelegate, torchDelegate);
+    recognitionCore = make_shared<CRecognitionCore>(recognitionDelegate, torchDelegate, bytesPerRow);
     return recognitionCore != 0;
 }
 
-CRecognitionCore::CRecognitionCore(const shared_ptr<IRecognitionCoreDelegate>& delegate, const shared_ptr<ITorchDelegate>& torchDelegate) : _delegate(delegate), _orientation(Lens24RecognizerOrientationPortrait), _mode(Lens24RecognizerModeNone), _deployed(false), _shuttingDown(false)
+CRecognitionCore::CRecognitionCore(const shared_ptr<IRecognitionCoreDelegate>& delegate, const shared_ptr<ITorchDelegate>& torchDelegate, int bytesPerRow) : _delegate(delegate), _orientation(Lens24OrientationPortrait), _mode(Lens24ModeNone), _deployed(false), _shuttingDown(false)
 {
     _isIdle.store(false);
-    _isBusy = false;
-
+    _isBusy.store(false);
+    _bufferSizeY.store(0);
+    _bufferSizeUV.store(0);
+    _bytesPerRow.store(0);
+    _dateRecognitionAttempts.store(0);
+    _pixelFormat.store(Lens24PixelFormat::NV12);
+    
     IServiceContainerFactory::CreateServiceContainer(_serviceContainerPtr);
     
     _serviceContainerPtr->Initialize();
     _frameStorage = _serviceContainerPtr->resolve<IFrameStorage>();
+    
+    // Provisional geometry; ProcessFrame re-sizes the storage from the real plane stride.
+    if(bytesPerRow > 0) {
+        ConfigureFrameGeometry((size_t)bytesPerRow * 1280, (size_t)bytesPerRow * 640, bytesPerRow);
+    }
+    
     _edgesDetector = _serviceContainerPtr->resolve<IEdgesDetector>();
     _recognitionResult = _serviceContainerPtr->resolve<IRecognitionResult>();
     _torchManager = _serviceContainerPtr->resolve<ITorchManager>();
@@ -58,53 +62,46 @@ CRecognitionCore::~CRecognitionCore()
     _currentFrame.release();
 }
 
-void CRecognitionCore::ClearBusy()
-{
-    std::unique_lock<std::mutex> lock(_isBusyMutex);
-    _isBusy = false;
-    _isBusyVar.notify_all();
-}
-
-void CRecognitionCore::WaitUntilNotBusy(std::chrono::milliseconds timeout)
-{
-    std::unique_lock<std::mutex> lock(_isBusyMutex);
-    if (!_isBusyVar.wait_for(lock, timeout, [this] { return !_isBusy; })) {
-        _isBusy = false;
-        _isBusyVar.notify_all();
-    }
-}
-
 void CRecognitionCore::Shutdown()
 {
     _shuttingDown.store(true);
     {
         std::unique_lock<std::mutex> lock(_isBusyMutex);
-        _isBusyVar.wait(lock, [this] { return !_isBusy; });
+        _isBusyVar.wait(lock, [this] { return !_isBusy.load(); });
     }
+    std::lock_guard<std::mutex> lock(_workerMutex);
     if (_workerThread.joinable()) {
-        _workerThread.join();
+        if (_workerThread.get_id() == std::this_thread::get_id()) {
+            _workerThread.detach();
+        } else {
+            _workerThread.join();
+        }
     }
 }
 
-void CRecognitionCore::SetRecognitionMode(Lens24RecognizerMode flag)
+void CRecognitionCore::ClearBusy()
+{
+    _isBusy.store(false);
+    _isBusyVar.notify_one();
+}
+
+void CRecognitionCore::SetRecognitionMode(Lens24Mode flag)
 {
     _mode = flag;
 
-    if (_mode & Lens24RecognizerModeNumber) {
+    if (_mode&Lens24ModeNumber) {
         _numberRecognizer = _serviceContainerPtr->resolve<INumberRecognizer>();
         if(auto numberRecognizer = _numberRecognizer.lock()) {
             numberRecognizer->SetRecognitionMode(flag);
         }
     }
-//// disable date recognition
-    if (_mode & Lens24RecognizerModeDate) {
+    if (_mode&Lens24ModeDate) {
         _dateRecognizer = _serviceContainerPtr->resolve<IDateRecognizer>();
         if(auto dateRecognizer = _dateRecognizer.lock()) {
             dateRecognizer->SetRecognitionMode(flag);
         }
     }
-//// disable name recognition
-    if (_mode & Lens24RecognizerModeName) {
+    if (_mode&Lens24ModeName) {
         _nameRecognizer = _serviceContainerPtr->resolve<INameRecognizer>();
         if(auto nameRecognizer = _nameRecognizer.lock()) {
             nameRecognizer->SetRecognitionMode(flag);
@@ -112,29 +109,30 @@ void CRecognitionCore::SetRecognitionMode(Lens24RecognizerMode flag)
     }
 }
 
-void CRecognitionCore::Deploy()
+bool CRecognitionCore::Deploy()
 {
-    if (_mode == Lens24RecognizerModeNone) return;
+    if (_mode == Lens24ModeNone) return false;
     
     if (auto numberRecognizer = _numberRecognizer.lock()) {
         numberRecognizer->SetDelegate(_delegate);
-        if(!numberRecognizer->Deploy()) return;
+        if(!numberRecognizer->Deploy()) return false;
     }
     
     if (auto dateRecognizer = _dateRecognizer.lock()) {
         dateRecognizer->SetDelegate(_delegate);
-        if(!dateRecognizer->Deploy()) return;
+        if(!dateRecognizer->Deploy()) return false;
     }
     
     if (auto nameRecognizer = _nameRecognizer.lock()) {
         nameRecognizer->SetDelegate(_delegate);
-        if(!nameRecognizer->Deploy()) return;
+        if(!nameRecognizer->Deploy()) return false;
     }
     
     _deployed = true;
+    return true;
 }
 
-void CRecognitionCore::SetOrientation(Lens24RecognizerOrientation orientation)
+void CRecognitionCore::SetOrientation(Lens24Orientation orientation)
 {
     _orientation = orientation;
 }
@@ -151,10 +149,15 @@ cv::Rect CRecognitionCore::CalcWorkingArea(cv::Size frameSize, int captureAreaWi
 void CRecognitionCore::SetIdle(bool isIdle)
 {
     if (!isIdle) {
-        WaitUntilNotBusy(std::chrono::seconds(3));
+        _dateRecognitionAttempts.store(0);
         if(auto recognitionResult = _recognitionResult.lock()) {
             recognitionResult->Reset();
         }
+    }
+    else {
+        // Going idle ends the session: drop the torch so it neither stays lit after
+        // dismissal nor leaves TorchManager stuck "on" for the next session.
+        SetTorchStatus(false);
     }
     
     _isIdle.store(isIdle);
@@ -167,7 +170,7 @@ bool CRecognitionCore::IsIdle() const
 
 void CRecognitionCore::ResetResult()
 {
-    WaitUntilNotBusy(std::chrono::seconds(3));
+    _dateRecognitionAttempts.store(0);
     if(auto recognitionResult = _recognitionResult.lock()) {
         recognitionResult->Reset();
     }
@@ -306,47 +309,98 @@ void CRecognitionCore::SetPathNameListTxt(const string& path)
     }
 }
 
+bool CRecognitionCore::ConfigureFrameGeometry(size_t bufferSizeY, size_t bufferSizeUV, int bytesPerRow)
+{
+    if (bytesPerRow <= 0 || bufferSizeY == 0 || bufferSizeUV == 0) {
+        return false;
+    }
+
+    if (_bytesPerRow.load() == bytesPerRow &&
+        _bufferSizeY.load() == bufferSizeY &&
+        _bufferSizeUV.load() == bufferSizeUV) {
+        return true;
+    }
+
+    auto frameStorage = _frameStorage.lock();
+    if (!frameStorage || !frameStorage->SetBufferSizes(bufferSizeY, bufferSizeUV)) {
+        return false;
+    }
+
+    _bufferSizeY.store(bufferSizeY);
+    _bufferSizeUV.store(bufferSizeUV);
+    _bytesPerRow.store(bytesPerRow);
+
+    return true;
+}
+
 void CRecognitionCore::ProcessFrame(DetectedLineFlags& edgeFlags, void* bufferY,
-                                    void* bufferUV, size_t bufferSizeY, size_t bufferSizeUV)
+                                    void* bufferUV, size_t bufferSizeY, size_t bufferSizeUV,
+                                    int bytesPerRow, Lens24PixelFormat fmt)
 {
     if (_shuttingDown.load()) {
         return;
     }
 
-    if (!IsIdle() && _deployed) {
+    _pixelFormat.store(fmt);
 
-        Mat frameMatY = cv::Mat(1280, 720, CV_8UC1, bufferY); //put buffer in open cv, no memory copied
-        
-        if(auto edgesDetector = _edgesDetector.lock()) {
-            if(auto recognitionResult = _recognitionResult.lock()) {
-                if(auto frameStorage = _frameStorage.lock()) {
-                    Mat bordersFrame;
-                    edgeFlags = edgesDetector->DetectEdges(frameMatY, _edges, bordersFrame);
-                    if (edgeFlags&DetectedLineTopFlag &&  edgeFlags&DetectedLineBottomFlag
-                        && edgeFlags&DetectedLineLeftFlag && edgeFlags&DetectedLineRightFlag) {
-                        std::unique_lock<std::mutex> lock(_isBusyMutex);
-                        if (!_isBusy) {
-                            _isBusy = true;
-                            _bufferSizeY = bufferSizeY;
-                            if (!(recognitionResult->GetRecognitionStatus() & RecognitionStatusNumber)) {
-                                frameStorage->SetRawY(frameMatY.data, bufferUV, _edges, _orientation);
-                            }
-                            bordersFrame.copyTo(_currentFrame);
+    if (IsIdle() || !_deployed) return;
+    if (bufferY == nullptr || bufferUV == nullptr) return;
+    if (bytesPerRow <= 0 || bufferSizeY < (size_t)bytesPerRow || bufferSizeUV == 0) return;
 
-                            if (_workerThread.joinable()) {
-                                lock.unlock();
-                                _workerThread.join();
-                                lock.lock();
-                            }
+    // The camera can hand us a different stride than we were constructed with
+    // (device/format dependent), so adopt the real geometry before touching the planes.
+    if (!ConfigureFrameGeometry(bufferSizeY, bufferSizeUV, bytesPerRow)) return;
 
-                            if (_shuttingDown.load()) {
-                                _isBusy = false;
-                                _isBusyVar.notify_one();
-                                return;
-                            }
+    const int frameHeight = (int)(bufferSizeY / (size_t)bytesPerRow);
+    if (frameHeight <= 0) return;
 
-                            _workerThread = std::thread([this] { this->ProcessFrameThreaded(); });
+    Mat frameMatY = cv::Mat(frameHeight, bytesPerRow, CV_8UC1, bufferY); //put buffer in open cv, no memory copied
+
+    if(auto edgesDetector = _edgesDetector.lock()) {
+        if(auto recognitionResult = _recognitionResult.lock()) {
+            if(auto frameStorage = _frameStorage.lock()) {
+                edgeFlags = edgesDetector->DetectEdges(frameMatY, _edges, _currentFrame);
+                if (edgeFlags&DetectedLineTopFlag &&  edgeFlags&DetectedLineBottomFlag
+                    && edgeFlags&DetectedLineLeftFlag && edgeFlags&DetectedLineRightFlag) {
+                    if (!_isBusy.load()) {
+                        _isBusy.store(true);
+
+                        if (!(recognitionResult->GetRecognitionStatus() & RecognitionStatusNumber)) {
+                            frameStorage->SetRawY(frameMatY.data, bufferUV, _edges, _orientation);
                         }
+
+                        // Snapshot frame/edges before spawning — DetectEdges keeps
+                        // updating _currentFrame on the camera thread while we recognize.
+                        const cv::Mat frameSnapshot = _currentFrame.clone();
+                        const vector<ParametricLine> edgesSnapshot = _edges;
+
+                        // Keep the core alive for the whole run: the owning ObjC object can be
+                        // released while this thread is still inside the recognizers.
+                        shared_ptr<CRecognitionCore> strongSelf = shared_from_this();
+
+                        std::lock_guard<std::mutex> workerLock(_workerMutex);
+                        if (_workerThread.joinable()) {
+                            _workerThread.join();
+                        }
+
+                        if (_shuttingDown.load()) {
+                            ClearBusy();
+                            return;
+                        }
+
+                        _workerThread = std::thread([strongSelf, frameSnapshot, edgesSnapshot] {
+                            // An exception escaping a thread entry point calls std::terminate,
+                            // so a bad frame must never propagate out of here.
+                            try {
+                                strongSelf->ProcessFrameThreaded(frameSnapshot, edgesSnapshot);
+                            }
+                            catch (const std::exception&) {
+                                strongSelf->ClearBusy();
+                            }
+                            catch (...) {
+                                strongSelf->ClearBusy();
+                            }
+                        });
                     }
                 }
             }
@@ -362,78 +416,79 @@ void CRecognitionCore::FinishRecognition()
     ClearBusy();
 }
 
-void CRecognitionCore::ProcessFrameThreaded()
+void CRecognitionCore::ProcessFrameThreaded(const cv::Mat& frame, const vector<ParametricLine>& edges)
 {
-    try {
-        if(auto frameStorage = _frameStorage.lock()) {
-            if(frameStorage->SetRawFrame(_currentFrame, _edges, _orientation)) {
-                Recognize();
-            } else {
-                ClearBusy();
-            }
-        } else {
+    if(auto frameStorage = _frameStorage.lock()) {
+        if(frameStorage->SetRawFrame(frame, edges, _orientation)) {
+            Recognize();
+        }
+        else {
             ClearBusy();
         }
-    } catch (...) {
-        ClearBusy();
     }
 }
 
 void CRecognitionCore::Recognize()
 {
     if (auto recognitionResult = _recognitionResult.lock()) {
-        
+        _cachedCaptureView.release();
+
         // number
-        if (_mode & Lens24RecognizerModeNumber &&
+        if (_mode&Lens24ModeNumber &&
             !(recognitionResult->GetRecognitionStatus()&RecognitionStatusNumber)) {
             if (!RecognizeNumber()) {
                 FinishRecognition();
                 return;
             }
         }
-        
+
         // date
-        if (_mode & Lens24RecognizerModeDate &&
+        if (_mode&Lens24ModeDate &&
             !(recognitionResult->GetRecognitionStatus() & RecognitionStatusDate)) {
-            if (dateRecognitionAttemptsCount < kDateRecognitionAttempts) {
+            if (_dateRecognitionAttempts.load() < kDateRecognitionAttempts) {
                 if (!RecognizeDate()) {
                     FinishRecognition();
                     return;
                 }
             } else {
-                // Max attempts without a date — mark phase done (parity with iOS).
+                // Max attempts reached without a date — mark phase done so we do not retry
+                // forever after each successful number/name pass (attempt counter resets at end).
                 recognitionResult->SetRecognitionStatus(RecognitionStatusDate);
             }
         }
         
-        if (_mode & Lens24RecognizerModeDate || _mode & Lens24RecognizerModeNumber) {
-            _delegate->RecognitionDidFinish(recognitionResult, (Lens24RecognizerMode)(Lens24RecognizerModeNumber | Lens24RecognizerModeDate));
-            
-            if(_mode & Lens24RecognizerModeGrabCardImage) {
-                auto cardMat = CaptureView();
-                if(!cardMat.empty()) {
-                    _delegate->CardImageDidExtract(cardMat);
+        if (_mode&Lens24ModeDate || _mode&Lens24ModeNumber) {
+            _delegate->RecognitionDidFinish(recognitionResult, (Lens24Mode)(Lens24ModeNumber|Lens24ModeDate));
+        }
+
+        // name — finish only when Name is enabled (avoids a second completed callback)
+        if (_mode&Lens24ModeName) {
+            if (!(recognitionResult->GetRecognitionStatus() & RecognitionStatusName)) {
+                if (!RecognizeName()) {
+                    // Holder name is best-effort; mark phase done so later passes do not retry.
+                    recognitionResult->SetRecognitionStatus(RecognitionStatusName);
                 }
             }
+            _delegate->RecognitionDidFinish(recognitionResult, Lens24ModeName);
         }
-        
-        // name
-        if (_mode & Lens24RecognizerModeName &&
-            !(recognitionResult->GetRecognitionStatus() & RecognitionStatusName)) {
-            if (!RecognizeName()) {
-                // Holder name is best-effort; do not retry name every frame once phase ran.
-                recognitionResult->SetRecognitionStatus(RecognitionStatusName);
+
+        // After text phases so grab works with any combo (incl. name-only)
+        if (_mode&Lens24ModeGrabCardImage) {
+            cv::Mat cardMat;
+            if (!_cachedCaptureView.empty()) {
+                cardMat = std::move(_cachedCaptureView);
+            } else {
+                cardMat = CaptureView();
+            }
+            if (!cardMat.empty()) {
+                _delegate->CardImageDidExtract(std::move(cardMat));
             }
         }
-        
-        _delegate->RecognitionDidFinish(recognitionResult, Lens24RecognizerModeName);
-        
+
         _isIdle.store(true);
         FinishRecognition();
-        dateRecognitionAttemptsCount = 0;
+        _dateRecognitionAttempts.store(0);
         SetTorchStatus(false);
-    } else {
-        ClearBusy();
     }
 }
 
@@ -476,7 +531,14 @@ bool CRecognitionCore::RecognizeNumber()
                 if(result) {
                     recognitionResult->SetNumberResult(result);
                     recognitionResult->SetNumberRect(boundingRect);
-                    recognitionResult->SetCardImage(frame.clone());
+                    // Thumbnail for result/Flutter: aligned RGB from YUV (same path as grab-card),
+                    // not the grayscale OCR tile from GetCurrentFrame().
+                    cv::Mat colorCard = EnsureCachedCaptureView();
+                    if (!colorCard.empty()) {
+                        recognitionResult->SetCardImage(colorCard.clone());
+                    } else {
+                        recognitionResult->SetCardImage(frame.clone());
+                    }
                 }
                 if(auto torchManager = _torchManager.lock()) {
                     torchManager->IncrementCounter();
@@ -501,7 +563,7 @@ bool CRecognitionCore::RecognizeDate()
                 vector<cv::Mat> samples;
                 result = dateRecognizer->Process(frame, samples, boundingRect);
                 
-                dateRecognitionAttemptsCount++;
+                _dateRecognitionAttempts.fetch_add(1);
                 if (result) {
                     _isIdle.store(true);
                     recognitionResult->SetDateResult(result);
@@ -525,72 +587,97 @@ void CRecognitionCore::SetTorchStatus(bool status)
 cv::Mat CRecognitionCore::CaptureView()
 {
     Mat normalizedMat;
-    
-    if(auto frameStorage = _frameStorage.lock()) {
-        if(auto edgesDetector = _edgesDetector.lock()) {
-            size_t bufferLen = 720 * 1280 * 3 / 2 ;
-            uint8_t *uPlane, *vPlane;
-            void* imgBuffer = malloc(bufferLen);
-            if (imgBuffer == nullptr) {
+
+    if (auto frameStorage = _frameStorage.lock()) {
+        if (auto edgesDetector = _edgesDetector.lock()) {
+            const size_t bufferSizeY = _bufferSizeY.load();
+            const size_t bufferSizeUV = _bufferSizeUV.load();
+            const int bytesPerRow = _bytesPerRow.load();
+
+            if (bufferSizeY == 0 || bufferSizeUV == 0 || bytesPerRow <= 0) {
                 return normalizedMat;
             }
 
-            memcpy(imgBuffer, frameStorage->GetYMat(), _bufferSizeY);
-            
-            size_t planeWidth = 360;
-            size_t planeHeight = 640;
-            uint8_t *planeBaseAddress = (uint8_t *)frameStorage->GetUVMat();
-            size_t planeSize = planeWidth * planeHeight;
-#ifdef __APPLE__
-            // Convert Y'UV420sp to Y'UV420p
-            uPlane = (uint8_t *)malloc(planeSize);
-            vPlane = (uint8_t *)malloc(planeSize);
-            
-            for (uint32_t i = 0; i < (planeWidth * planeHeight / 4); i++) {
-                uint8_t *uvSrc = &planeBaseAddress[i * 8];
-                uint8_t *uDest = &uPlane[i * 4];
-                uint8_t *vDest = &vPlane[i * 4];
-                uint8x8x2_t loaded = vld2_u8(uvSrc);
-                vst1_u8(uDest, loaded.val[0]);
-                vst1_u8(vDest, loaded.val[1]);
+            const void* srcY = frameStorage->GetYMat();
+            const void* srcUV = frameStorage->GetUVMat();
+            if (srcY == nullptr || srcUV == nullptr) {
+                return normalizedMat;
             }
-#else
-            // Convert YV12 to Y'UV420p
-            uPlane = planeBaseAddress;
-            vPlane = &planeBaseAddress[planeSize];
-#endif
-            
-            memcpy(((unsigned char *)imgBuffer) + _bufferSizeY, uPlane, planeSize);
-            memcpy(((unsigned char *)imgBuffer) + _bufferSizeY + planeSize, vPlane, planeSize);
-            
-            Mat yuv = Mat(1280 + 1280/2, 720, CV_8UC1, imgBuffer);
-            
-            Mat rgb;
-            cvtColor(yuv, rgb, cv::COLOR_YUV2RGB_I420);
-            
-            
-            Mat refinedMat = rgb(edgesDetector->GetInternalWindowRect());
-            
+
+            const int heightY = (int)(bufferSizeY / (size_t)bytesPerRow);
+            if (heightY <= 0) {
+                return normalizedMat;
+            }
+
+            const Lens24PixelFormat fmt = _pixelFormat.load();
+            Mat colorMat;
+
+            if (fmt == Lens24PixelFormat::I420) {
+                const size_t planeWidth = (size_t)(bytesPerRow / 2);
+                const size_t planeHeight = (size_t)(heightY / 2);
+                const size_t planeSize = planeWidth * planeHeight;
+                if (planeSize == 0 || bufferSizeUV < planeSize * 2) {
+                    return normalizedMat;
+                }
+
+                std::vector<unsigned char> imgBuffer(bufferSizeY + planeSize * 2);
+                memcpy(imgBuffer.data(), srcY, bufferSizeY);
+
+                const uint8_t* planeBaseAddress = static_cast<const uint8_t*>(srcUV);
+                const uint8_t* uPlane = planeBaseAddress;
+                const uint8_t* vPlane = planeBaseAddress + planeSize;
+                memcpy(imgBuffer.data() + bufferSizeY, uPlane, planeSize);
+                memcpy(imgBuffer.data() + bufferSizeY + planeSize, vPlane, planeSize);
+
+                Mat yuv((int)(heightY + heightY / 2), bytesPerRow, CV_8UC1, imgBuffer.data());
+                cvtColor(yuv, colorMat, cv::COLOR_YUV2RGB_I420);
+            } else {
+                const int heightUV = (int)(bufferSizeUV / (size_t)bytesPerRow);
+                if (heightUV <= 0) {
+                    return normalizedMat;
+                }
+
+                std::vector<unsigned char> imgBuffer(bufferSizeY + bufferSizeUV);
+                memcpy(imgBuffer.data(), srcY, bufferSizeY);
+                memcpy(imgBuffer.data() + bufferSizeY, srcUV, bufferSizeUV);
+
+                Mat yuv(heightY + heightUV, bytesPerRow, CV_8UC1, imgBuffer.data());
+                const int cvtCode = (fmt == Lens24PixelFormat::NV21) ? CV_YUV2BGR_NV21 : CV_YUV2BGR_NV12;
+                cvtColor(yuv, colorMat, cvtCode);
+            }
+
+            const cv::Rect windowRect = edgesDetector->GetInternalWindowRect();
+            if (!CUtils::ValidateROI(colorMat, windowRect)) {
+                return normalizedMat;
+            }
+
+            Mat refinedMat = colorMat(windowRect);
+
             vector<ParametricLine> lines = frameStorage->GetEdges();
             frameStorage->NormalizeMatrix(refinedMat, lines, normalizedMat);
-            
-#ifdef __APPLE__
-            free(uPlane);
-            free(vPlane);
-#endif
-            free(imgBuffer);
-            
-            Lens24RecognizerOrientation orientation = frameStorage->GetYUVOrientation();
-            
-            if (orientation != Lens24RecognizerOrientationPortraitUpsideDown &&
-                orientation != Lens24RecognizerOrientationPortrait) {
-                
+
+            Lens24Orientation orientation = frameStorage->GetYUVOrientation();
+
+            if (orientation != Lens24OrientationPortraitUpsideDown &&
+                orientation != Lens24OrientationPortrait) {
                 CUtils::RotateMatrix90n(normalizedMat, normalizedMat, 90);
             }
-            
-            cv::resize(normalizedMat, normalizedMat, cv::Size(660,416));
+
+            if (normalizedMat.empty()) {
+                return normalizedMat;
+            }
+
+            cv::resize(normalizedMat, normalizedMat, cv::Size(660, 416));
         }
     }
-    
+
     return normalizedMat;
+}
+
+cv::Mat CRecognitionCore::EnsureCachedCaptureView()
+{
+    if (_cachedCaptureView.empty()) {
+        _cachedCaptureView = CaptureView();
+    }
+    return _cachedCaptureView;
 }

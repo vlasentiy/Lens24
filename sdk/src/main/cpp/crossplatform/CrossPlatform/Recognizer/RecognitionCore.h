@@ -1,16 +1,11 @@
-//
-//  RecognitionCore.h
-//  CardRecognizer
-//
-//
 
 #ifndef RecognitionCore_h
 #define RecognitionCore_h
 
 
 #include <atomic>
-#include <chrono>
 #include <condition_variable>
+#include <memory>
 #include <mutex>
 #include <thread>
 #include "IRecognitionCore.h"
@@ -27,19 +22,19 @@ class ITorchDelegate;
 class INameRecognizer;
 
 
-class CRecognitionCore : public IRecognitionCore
+class CRecognitionCore : public IRecognitionCore, public std::enable_shared_from_this<CRecognitionCore>
 {
     
 public:
-    CRecognitionCore(const shared_ptr<IRecognitionCoreDelegate>& delegate, const shared_ptr<ITorchDelegate>& torchDelegate);
+    CRecognitionCore(const shared_ptr<IRecognitionCoreDelegate>& delegate, const shared_ptr<ITorchDelegate>& torchDelegate, int bytesPerRow);
     
     virtual ~CRecognitionCore();
     
 public:
     
-    virtual void SetRecognitionMode(Lens24RecognizerMode flag);
+    virtual void SetRecognitionMode(Lens24Mode flag);
     
-    virtual void Deploy();
+    virtual bool Deploy();
     
     virtual void SetPathNumberRecognitionModel(const string& path);
     virtual void SetPathNumberRecognitionStruct(const string& path);
@@ -71,7 +66,7 @@ public:
     
     virtual void SetPathNameListTxt(const string& path);
     
-    virtual void SetOrientation(Lens24RecognizerOrientation orientation);
+    virtual void SetOrientation(Lens24Orientation orientation);
     
     virtual bool IsIdle() const;
     virtual void SetIdle(bool isIdle);
@@ -81,20 +76,24 @@ public:
     
     virtual cv::Rect CalcWorkingArea(cv::Size frameSize, int captureAreaWidth);
     
-    virtual void ProcessFrame(DetectedLineFlags& edgeFlags, void* bufferY, void* bufferUV, size_t bufferSizeY, size_t bufferSizeUV);
+    virtual void ProcessFrame(DetectedLineFlags& edgeFlags, void* bufferY, void* bufferUV,
+                              size_t bufferSizeY, size_t bufferSizeUV, int bytesPerRow,
+                              Lens24PixelFormat fmt);
 
 private:
+    bool ConfigureFrameGeometry(size_t bufferSizeY, size_t bufferSizeUV, int bytesPerRow);
     cv::Mat CaptureView();
-    void ProcessFrameThreaded();
+    /** One aligned RGB card mat per recognition pass; shared by result thumbnail and grab-card. */
+    cv::Mat EnsureCachedCaptureView();
+    void ProcessFrameThreaded(const cv::Mat& frame, const vector<ParametricLine>& edges);
     void Recognize();
     bool RecognizeNumber();
     bool RecognizeDate();
     bool RecognizeName();
     void FinishRecognition();
-    void ClearBusy();
-    void WaitUntilNotBusy(std::chrono::milliseconds timeout);
     void Shutdown();
-
+    void ClearBusy();
+    
 private:
     
     shared_ptr<IRecognitionCoreDelegate> _delegate;
@@ -110,23 +109,29 @@ private:
     weak_ptr<ITorchManager> _torchManager;
     
     atomic<bool> _isIdle;
-
-    std::mutex _isBusyMutex;
-    std::condition_variable _isBusyVar;
-    bool _isBusy;
-
-    std::thread _workerThread;
-    std::atomic<bool> _shuttingDown;
-
+    atomic<bool> _isBusy;
+    
     cv::Mat _currentFrame;
+    cv::Mat _cachedCaptureView;
     vector<ParametricLine> _edges;
-    size_t _bufferSizeY;
+    atomic<size_t> _bufferSizeY;
+    atomic<size_t> _bufferSizeUV;
+    atomic<int> _bytesPerRow;
+    atomic<int> _dateRecognitionAttempts;
+    atomic<Lens24PixelFormat> _pixelFormat;
     
-    Lens24RecognizerOrientation _orientation;
+    Lens24Orientation _orientation;
     
-    Lens24RecognizerMode _mode;
+    Lens24Mode _mode;
     
     bool _deployed;
+
+    std::atomic<bool> _shuttingDown;
+    std::mutex _isBusyMutex;
+    std::condition_variable _isBusyVar;
+
+    std::mutex _workerMutex;
+    std::thread _workerThread;
 };
 
 #endif /* RecognitionCore_h */

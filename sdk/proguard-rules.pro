@@ -72,3 +72,6 @@
     public <init>(...);
     public *;
 }
+
+# Referenced from JNI via FindClass (CardRecognizer-jni.cpp); must survive R8 minify in release.
+-keep class lens24.debug.Lens24FrameDump { *; }
