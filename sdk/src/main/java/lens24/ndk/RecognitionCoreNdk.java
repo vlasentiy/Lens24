@@ -28,6 +28,9 @@ final class RecognitionCoreNdk implements RecognitionCoreImpl {
 
     private static volatile boolean sNativeDestroyed;
 
+    /** Serializes native frame processing and {@link #shutdown()}. */
+    private static final Object NATIVE_LOCK = new Object();
+
     public static RecognitionCoreNdk getInstance(Context context) {
         if (sInstance == null) {
             synchronized (RecognitionCoreNdk.class) {
@@ -45,11 +48,13 @@ final class RecognitionCoreNdk implements RecognitionCoreImpl {
      * the singleton must survive between scan sessions in the same process.
      * Use {@link lens24.Lens24#release()} from host apps when Lens24 is no longer needed.
      */
-    static synchronized void shutdown() {
-        if (sNativeDestroyed) return;
-        sNativeDestroyed = true;
-        nativeDestroy();
-        sInstance = null;
+    static void shutdown() {
+        synchronized (NATIVE_LOCK) {
+            if (sNativeDestroyed) return;
+            sNativeDestroyed = true;
+            nativeDestroy();
+            sInstance = null;
+        }
     }
 
     static {
@@ -174,11 +179,14 @@ final class RecognitionCoreNdk implements RecognitionCoreImpl {
     }
 
     @DetectedBorderFlags
-    public synchronized int processFrameYV12(int width, int height, byte[] buffer) {
-        int orientation = mDisplayConfiguration.getPreprocessFrameRotation(width, height);
-        if (orientation == -1) return 0;
+    public int processFrameYV12(int width, int height, byte[] buffer) {
+        synchronized (NATIVE_LOCK) {
+            if (sNativeDestroyed) return 0;
+            int orientation = mDisplayConfiguration.getPreprocessFrameRotation(width, height);
+            if (orientation == -1) return 0;
 
-        return nativeProcessFrameYV12(width, height, orientation, buffer);
+            return nativeProcessFrameYV12(width, height, orientation, buffer);
+        }
     }
 
     public void resetResult() {

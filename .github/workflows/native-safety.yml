@@ -1,0 +1,24 @@
+name: native-safety
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'sdk/src/main/cpp/crossplatform/jniImpl/FrameIngest.*'
+      - 'sdk/src/main/cpp/CardRecognizer-jni.cpp'
+      - 'sdk/src/test/native/**'
+
+jobs:
+  frame-ingest-smoke:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and smoke test with ASan
+        run: |
+          cd sdk/src/test/native
+          cmake -B build \
+            -DLENS24_SANITIZE=address,undefined \
+            -DCMAKE_CXX_COMPILER=clang++ \
+            -DCMAKE_C_COMPILER=clang
+          cmake --build build
+          ./build/frame_ingest_smoke
