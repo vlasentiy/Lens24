@@ -1,11 +1,8 @@
-//
-//  ITorchManager.h
-//  CardRecognizer
-//
-//
 
 #ifndef ITorchManager_h
 #define ITorchManager_h
+
+#include <memory>
 
 #include "IBaseObj.h"
 

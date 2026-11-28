@@ -1,8 +1,3 @@
-//
-//  INeuralNetworkDatumList.h
-//  CardRecognizer
-//
-//
 
 #ifndef __CardRecognizer__INeuralNetworkDatumList__
 #define __CardRecognizer__INeuralNetworkDatumList__

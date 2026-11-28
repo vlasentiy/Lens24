@@ -1,8 +1,3 @@
-//
-//  IServiceContainer.h
-//  CardRecognizer
-//
-//
 
 #ifndef __CardRecognizer__IServiceContainer__
 #define __CardRecognizer__IServiceContainer__

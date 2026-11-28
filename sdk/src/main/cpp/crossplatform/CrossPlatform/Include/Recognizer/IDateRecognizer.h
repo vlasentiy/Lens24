@@ -1,8 +1,3 @@
-//
-//  IDateRecognizer.h
-//  CardRecognizer
-//
-//
 
 #ifndef IDateRecognizer_h
 #define IDateRecognizer_h
@@ -26,7 +21,7 @@ public:
     virtual shared_ptr<INeuralNetworkResultList> Process(cv::Mat& frame, vector<cv::Mat>& samples, cv::Rect& boundingRect) = 0;
     virtual bool Deploy() = 0;
     
-    virtual void SetRecognitionMode(Lens24RecognizerMode flag) = 0;
+    virtual void SetRecognitionMode(Lens24Mode flag) = 0;
     
     virtual void SetPathDateRecognitionModel(const string& path) = 0;
     virtual void SetPathDateRecognitionStruct(const string& path) = 0;

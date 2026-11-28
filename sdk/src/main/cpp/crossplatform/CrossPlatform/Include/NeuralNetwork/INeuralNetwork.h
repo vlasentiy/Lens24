@@ -1,8 +1,3 @@
-//
-//  INeuralNetwork.h
-//  CardRecognizer
-//
-//
 
 #ifndef __CardRecognizer__INeuralNetwork__
 #define __CardRecognizer__INeuralNetwork__

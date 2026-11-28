@@ -1,27 +1,5 @@
-//
-//  Enums.h
-//  CardRecognizer
-//
-//
 
 #ifndef Enums_h
 #define Enums_h
-
-typedef enum Lens24RecognizerOrientation {
-    Lens24RecognizerOrientationUnknown = 0,
-    Lens24RecognizerOrientationPortrait = 1,
-    Lens24RecognizerOrientationPortraitUpsideDown = 2,
-    Lens24RecognizerOrientationLandscapeRight = 3,
-    Lens24RecognizerOrientationLandscapeLeft = 4
-} Lens24RecognizerOrientation;
-
-typedef enum Lens24RecognizerMode {
-    Lens24RecognizerModeNone = 0,
-    Lens24RecognizerModeNumber = 1,
-    Lens24RecognizerModeDate = 2,
-    Lens24RecognizerModeName = 4,
-    Lens24RecognizerModeGrabCardImage = 8
-} Lens24RecognizerMode;
-
-
+#include "../../../include/lens24/Enums.h"
 #endif /* Enums_h */

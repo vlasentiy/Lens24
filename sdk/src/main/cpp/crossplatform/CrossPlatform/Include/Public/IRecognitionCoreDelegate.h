@@ -1,34 +1,5 @@
-//
-//  IRecognitionCoreDelegate.h
-//  CardRecognizer
-//
-//
 
 #ifndef IRecognitionCoreDelegate_h
 #define IRecognitionCoreDelegate_h
-
-#include <memory>
-#include <opencv2/opencv.hpp>
-#include "Enums.h"
-
-using namespace std;
-
-class IRecognitionResult;
-
-class IRecognitionCoreDelegate
-{
-public:
-
-    virtual ~IRecognitionCoreDelegate() {};
-    
-public:
-    
-    static bool GetInstance(shared_ptr<IRecognitionCoreDelegate> &recognitionDelegate, void* platformDelegate = NULL, void* recognizer = NULL);
-    
-    virtual void RecognitionDidFinish(const shared_ptr<IRecognitionResult>& result, Lens24RecognizerMode resultFlags) = 0;
-    virtual void CardImageDidExtract(cv::Mat cardImage) = 0;
-    
-//    virtual void NameRecognitionDidFinish(vector<pair<cv::Mat,std::string>> result) = 0;
-};
-
+#include "../../../include/lens24/IRecognitionCoreDelegate.h"
 #endif /* IRecognitionCoreDelegate_h */

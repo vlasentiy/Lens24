@@ -1,8 +1,3 @@
-//
-//  IObjectFactory.h
-//  CardRecognizer
-//
-//
 
 #ifndef __CardRecognizer__IObjectFactory__
 #define __CardRecognizer__IObjectFactory__
