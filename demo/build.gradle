@@ -57,6 +57,8 @@ android {
     namespace = 'demo'
 }
 
+apply from: rootProject.file("gradle/license-assets.gradle")
+
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
     implementation project(path: ":sdk")

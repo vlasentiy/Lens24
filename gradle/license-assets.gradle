@@ -1,0 +1,20 @@
+// Copies license notices into assets/licenses/ for AAR/APK redistribution (BSD/Apache/MIT attribution).
+
+def licenseAssetsRoot = layout.buildDirectory.dir("generated/licenseAssets")
+
+tasks.register("prepareLicenseAssets", Copy) {
+    into(licenseAssetsRoot.map { it.dir("licenses") })
+    from(rootProject.file("LICENSE.md"))
+    from(rootProject.file("LICENSE-ThirdParty.txt"))
+    if (project.name == "demo") {
+        from(project.file("LICENSE-ThirdParty-Demo.txt"))
+    }
+}
+
+android.sourceSets.named("main") {
+    assets.srcDir(licenseAssetsRoot)
+}
+
+tasks.named("preBuild").configure {
+    dependsOn("prepareLicenseAssets")
+}

@@ -53,6 +53,8 @@ android {
     }
 }
 
+apply from: rootProject.file("gradle/license-assets.gradle")
+
 dependencies {
     implementation "androidx.constraintlayout:constraintlayout:$rootProject.ext.constraintlayoutVersion"
     implementation "androidx.appcompat:appcompat:$rootProject.ext.appCompatVersion"
