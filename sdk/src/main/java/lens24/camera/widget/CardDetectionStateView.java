@@ -36,13 +36,12 @@ public class CardDetectionStateView extends View {
     private static final boolean DBG = Constants.DEBUG;
     private static final String TAG = "CardDetectionStateView";
 
-    private static final float RECT_CORNER_PADDING_LEFT = 1;
-
-    private static final float RECT_CORNER_PADDING_TOP = 1;
-
     private static final float RECT_CORNER_LINE_STROKE_WIDTH = 5f;
 
-    private static final float RECT_CORNER_RADIUS = 8;
+    private static final float RECT_CORNER_VIEWPORT_SIZE = 36f;
+
+    /** Inset along each bracket arm before the straight detection-edge segment (viewport units). */
+    private static final float RECT_CORNER_ARC_EXTENT = 5f;
 
     private static final int TOP_EDGE = RecognitionConstants.DETECTED_BORDER_TOP;
     private static final int BOTTOM_EDGE = RecognitionConstants.DETECTED_BORDER_BOTTOM;
@@ -65,13 +64,9 @@ public class CardDetectionStateView extends View {
 
     private final Rect mCardRectInvalidation = new Rect();
 
-    private float mCornerPaddingLeft;
-
-    private float mCornerPaddingTop;
-
     private float mCornerLineWidth;
 
-    private float mCornerRadius;
+    private float mCornerArcExtent;
 
     private Drawable mCardGradientDrawable;
 
@@ -107,10 +102,8 @@ public class CardDetectionStateView extends View {
 
         int mBackgroundDrawableColor = ContextCompat.getColor(context, R.color.lens24_card_shadow_color);
 
-        mCornerPaddingTop = density * RECT_CORNER_PADDING_TOP;
-        mCornerPaddingLeft = density * RECT_CORNER_PADDING_LEFT;
         mCornerLineWidth = density * RECT_CORNER_LINE_STROKE_WIDTH;
-        mCornerRadius = density * RECT_CORNER_RADIUS;
+        mCornerArcExtent = density * RECT_CORNER_ARC_EXTENT;
 
         mCardGradientDrawable = ContextCompat.getDrawable(context, R.drawable.lens24_frame_rect_gradient);
 
@@ -314,7 +307,7 @@ public class CardDetectionStateView extends View {
 
     private void refreshCardRectInvalidation() {
         Rect cardRect = mCardFrame.getCardRect();
-        int border = (int) (0.5f + mCornerPaddingLeft) + (int) (0.5f + mCornerLineWidth / 2f);
+        int border = Math.round(mCornerLineWidth);
         mCardRectInvalidation.left = cardRect.left - border;
         mCardRectInvalidation.top = cardRect.top - border;
         mCardRectInvalidation.right = cardRect.right + border;
@@ -327,22 +320,23 @@ public class CardDetectionStateView extends View {
 
         int rectWidth = mCornerTopLeftDrawable.getIntrinsicWidth();
         int rectHeight = mCornerTopLeftDrawable.getIntrinsicHeight();
-        int cornerStroke = (int) (0.5f + mCornerLineWidth / 2f);
+        // Inner edge of bracket is one stroke inside the drawable bounds (see corner vector path).
+        int cornerStrokeInset = Math.round(rectWidth * (RECT_CORNER_LINE_STROKE_WIDTH / RECT_CORNER_VIEWPORT_SIZE));
 
-        int left1 = Math.round(cardRect.left - mCornerPaddingLeft - cornerStroke);
-        int left2 = Math.round(cardRect.right - rectWidth + mCornerPaddingLeft + cornerStroke);
-        int top1 = Math.round(cardRect.top - mCornerPaddingTop - cornerStroke);
-        int top2 = Math.round(cardRect.bottom - rectHeight + mCornerPaddingTop + cornerStroke);
+        int left1 = cardRect.left - cornerStrokeInset;
+        int left2 = cardRect.right - rectWidth + cornerStrokeInset;
+        int top1 = cardRect.top - cornerStrokeInset;
+        int top2 = cardRect.bottom - rectHeight + cornerStrokeInset;
 
         // Corners
         mCornerTopLeftDrawable.setBounds(left1, top1, left1 + rectWidth, top1 + rectHeight);
-        mCornerTopRightDrawable.setBounds(left2, top1, left2 + rectWidth, top1 + rectWidth);
+        mCornerTopRightDrawable.setBounds(left2, top1, left2 + rectWidth, top1 + rectHeight);
         mCornerBottomLeftDrawable.setBounds(left1, top2, left1 + rectWidth, top2 + rectHeight);
         mCornerBottomRightDrawable.setBounds(left2, top2, left2 + rectWidth, top2 + rectHeight);
 
-        // Lines
-        int offset = (int) mCornerRadius;
-        int shift = dpToPx(getContext(), 4);
+        // Lines — thickness matches corner bracket stroke (RECT_CORNER_LINE_STROKE_WIDTH)
+        int offset = Math.round(mCornerArcExtent);
+        int shift = Math.round(mCornerLineWidth);
 
         mLineTopDrawable.setBounds(
                 left1 + offset,
@@ -412,9 +406,5 @@ public class CardDetectionStateView extends View {
             refreshCardRectCoords();
             invalidate();
         }
-    }
-
-    private int dpToPx(@NonNull Context context, float dp) {
-        return (int) (dp * context.getResources().getDisplayMetrics().density);
     }
 }
