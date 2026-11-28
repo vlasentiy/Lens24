@@ -1,0 +1,16 @@
+# Copy to private.properties (gitignored). Required only for publishing the SDK to Maven Central.
+
+mavenCentralUsername=
+mavenCentralPassword=
+sonatypeStagingProfileId=
+
+signing.keyId=
+signing.password=
+signing.secretKeyRingFile=
+signing.key=
+
+# Optional: Play upload keystore for the demo app (see demo/build.gradle).
+# demoReleaseStoreFile=
+# demoReleaseStorePassword=
+# demoReleaseKeyAlias=
+# demoReleaseKeyPassword=

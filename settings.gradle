@@ -14,4 +14,15 @@ dependencyResolutionManagement {
     }
 }
 
+def privatePropertiesFile = new File(settingsDir, "private.properties")
+if (privatePropertiesFile.exists()) {
+    Properties privateProperties = new Properties()
+    privatePropertiesFile.withInputStream { privateProperties.load(it) }
+    gradle.beforeProject { project ->
+        privateProperties.each { name, value ->
+            project.ext.set(name, value)
+        }
+    }
+}
+
 include ':demo', ':sdk'

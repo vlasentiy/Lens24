@@ -1,5 +1,9 @@
+// Reference-only Kotlin sample (not compiled). The runnable demo uses CardDetailsActivity.java.
+// Copy into your app module, enable the Kotlin plugin, and register the activity in the manifest.
+
 package demo
 
+import demo.BuildConfig
 import android.graphics.Bitmap
 import android.os.Bundle
 import android.view.Menu
@@ -9,7 +13,6 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.gms.ads.AdRequest
@@ -24,7 +27,6 @@ import demo.validation.ValidationResult
 import demo.widget.CardNumberEditText
 import lens24.intent.Card
 import lens24.intent.ScanCardCallback
-import lens24.sdk.BuildConfig
 
 class CardDetailsActivityKotlin : AppCompatActivity() {
     private var mToolbar: MaterialToolbar? = null

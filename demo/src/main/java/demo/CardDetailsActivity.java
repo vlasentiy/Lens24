@@ -29,7 +29,7 @@ import demo.validation.ValidationResult;
 import demo.widget.CardNumberEditText;
 import lens24.intent.Card;
 import lens24.intent.ScanCardCallback;
-import lens24.sdk.BuildConfig;
+import demo.BuildConfig;
 
 public class CardDetailsActivity extends AppCompatActivity {
 

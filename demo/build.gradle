@@ -13,8 +13,15 @@ android {
         multiDexEnabled = true
     }
     signingConfigs {
-        release
         debug
+        if (project.hasProperty('demoReleaseStoreFile')) {
+            release {
+                storeFile rootProject.file(demoReleaseStoreFile)
+                storePassword demoReleaseStorePassword
+                keyAlias demoReleaseKeyAlias
+                keyPassword demoReleaseKeyPassword
+            }
+        }
     }
     buildTypes {
         release {
@@ -22,7 +29,10 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             resValue 'string', "adUnitId", adUnitId
             resValue 'string', "adMobApiKey", adMobApiKey
-            signingConfig signingConfigs.debug
+            // SDK showcase app: debug keystore unless demoRelease* is set in private.properties
+            signingConfig project.hasProperty('demoReleaseStoreFile')
+                    ? signingConfigs.release
+                    : signingConfigs.debug
         }
         debug {
             minifyEnabled false
@@ -38,6 +48,10 @@ android {
         resources {
             excludes += ['META-INF/LICENSE.txt', 'META-INF/NOTICE.txt']
         }
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     namespace = 'demo'
