@@ -22,7 +22,6 @@ add_library(crossplatform STATIC
         CrossPlatform/Torch/TorchManager.cpp
         jniImpl/RecognitionCoreDelegate.cpp
         jniImpl/TorchDelegate.cpp
-        jniImpl/FrameIngest.cpp
         )
 
 find_package(OpenCV REQUIRED
