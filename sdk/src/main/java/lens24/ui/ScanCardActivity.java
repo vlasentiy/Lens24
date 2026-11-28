@@ -91,6 +91,7 @@ public class ScanCardActivity extends AppCompatActivity implements ScanCardFragm
         Intent intent = new Intent();
         intent.putExtra(ScanCardIntent.RESULT_CARD_DATA, (Parcelable) card);
         if (cardImage != null) {
+            intent.putExtra(ScanCardIntent.RESULT_CARD_IMAGE, cardImage);
             File cacheFile = CardImageCache.writeJpeg(getCacheDir(), cardImage);
             if (cacheFile != null) {
                 mPendingCardImageFile = cacheFile;
@@ -103,7 +104,9 @@ public class ScanCardActivity extends AppCompatActivity implements ScanCardFragm
 
     @Override
     protected void onDestroy() {
-        CardImageCache.deleteQuietly(mPendingCardImageFile);
+        if (!isFinishing()) {
+            CardImageCache.deleteQuietly(mPendingCardImageFile);
+        }
         mPendingCardImageFile = null;
         super.onDestroy();
     }

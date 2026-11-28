@@ -27,10 +27,11 @@ public final class ScanCardIntent {
     public static final String RESULT_CARD_DATA = "RESULT_CARD_DATA";
 
     /**
-     * @deprecated Card image is returned via {@link #RESULT_CARD_IMAGE_URI}.
-     *             {@link ScanCardCallback} still reads this extra for compatibility with older SDK versions.
+     * JPEG bytes of the scanned card when grab-card is enabled.
+     * Also written to {@link #RESULT_CARD_IMAGE_URI} for file-based consumers.
+     * Prefer reading this extra synchronously in {@link android.app.Activity#onActivityResult} so the
+     * cache file is still available if needed (same contract as Flutter / host plugins).
      */
-    @Deprecated
     public static final String RESULT_CARD_IMAGE = "RESULT_CARD_IMAGE";
 
     /**
