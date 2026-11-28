@@ -223,15 +223,22 @@ public class ScanCardFragment extends Fragment {
 
             @Nullable
             private byte[] compressCardImage(Bitmap img) {
+                Bitmap toEncode = img;
+                if (mRequest.isWatermarkEnabled()) {
+                    toEncode = EvaluationWatermark.stampCardImage(requireContext(), img);
+                }
                 byte[] result;
                 ByteArrayOutputStream stream = new ByteArrayOutputStream();
-                if (img.compress(
+                if (toEncode.compress(
                         Bitmap.CompressFormat.JPEG,
                         CardImageDefaults.JPEG_QUALITY_PERCENT,
                         stream)) {
                     result = stream.toByteArray();
                 } else {
                     result = null;
+                }
+                if (toEncode != img) {
+                    toEncode.recycle();
                 }
                 return result;
             }
@@ -380,12 +387,8 @@ public class ScanCardFragment extends Fragment {
         if (!mRequest.isWatermarkEnabled() || !(root instanceof FrameLayout)) {
             return;
         }
-        TextView watermark = new TextView(requireContext());
-        watermark.setText(R.string.lens24_evaluation_watermark);
-        watermark.setAlpha(0.35f);
-        watermark.setRotation(-24f);
-        watermark.setTextSize(28f);
-        watermark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        EvaluationWatermarkView watermark = new EvaluationWatermarkView(requireContext());
+        watermark.setAlpha(EvaluationWatermark.BLEND_OPACITY);
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
