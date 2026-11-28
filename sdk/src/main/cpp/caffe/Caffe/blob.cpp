@@ -2,7 +2,6 @@
 #include <cmath>
 #include <limits>
 #include <string>
-#include <type_traits>
 #include <vector>
 
 #include <google/protobuf/unknown_field_set.h>
@@ -58,6 +57,17 @@ bool LoadFp16WeightsFromUnknown(const BlobProto& proto, int count,
     return true;
   }
   return false;
+}
+
+template <typename Dtype>
+bool TryLoadFp16Weights(const BlobProto& proto, int count, Dtype* data_vec) {
+  return false;
+}
+
+template <>
+bool TryLoadFp16Weights<float>(const BlobProto& proto, int count,
+                               float* data_vec) {
+  return LoadFp16WeightsFromUnknown(proto, count, data_vec);
 }
 
 }  // namespace
@@ -514,8 +524,7 @@ void Blob<Dtype>::FromProto(const BlobProto& proto, bool reshape) {
     for (int i = 0; i < count_; ++i) {
       data_vec[i] = proto.data(i);
     }
-  } else if (std::is_same<Dtype, float>::value &&
-             LoadFp16WeightsFromUnknown(proto, count_, data_vec)) {
+  } else if (TryLoadFp16Weights(proto, count_, data_vec)) {
     // loaded from Lens24 fp16_data (protobuf field 8)
   } else {
     CHECK_EQ(count_, 0) << "blob has no weights in data or fp16_data";
