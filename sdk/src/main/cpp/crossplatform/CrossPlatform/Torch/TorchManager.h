@@ -1,11 +1,8 @@
-//
-//  TorchManager.h
-//  CardRecognizer
-//
-//
 
 #ifndef TorchManager_h
 #define TorchManager_h
+
+#include <atomic>
 
 #include "ITorchManager.h"
 #include "ITorchDelegate.h"
@@ -28,8 +25,9 @@ public:
 private:
     
     shared_ptr<ITorchDelegate> _torchDelegate;
-    bool _status;
-    int _counter;
+    /// Read/written from the main thread (manual toggle) and the recognition thread (auto torch).
+    std::atomic<bool> _status;
+    std::atomic<int> _counter;
 };
 
 #endif /* TorchManager_h */

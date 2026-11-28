@@ -1,8 +1,3 @@
-//
-//  NameRecognizer.h
-//  CardRecognizer
-//
-//
 
 #ifndef NameRecognizer_h
 #define NameRecognizer_h
@@ -31,7 +26,7 @@ public:
     
     virtual bool Deploy();
     
-    virtual void SetRecognitionMode(Lens24RecognizerMode flag);
+    virtual void SetRecognitionMode(Lens24Mode flag);
     
     virtual void SetDelegate(const shared_ptr<IRecognitionCoreDelegate>& delegate);
     
@@ -71,7 +66,7 @@ private:
     string _pathNameDictPath;
     std::istringstream _namesDict;
     
-    Lens24RecognizerMode _mode;
+    Lens24Mode _mode;
 };
 
 

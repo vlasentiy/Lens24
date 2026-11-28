@@ -1,8 +1,3 @@
-//
-//  CaffeDatumList.cpp
-//  CardRecognizer
-//
-//
 
 #include "CaffeDatumList.h"
 #include "CaffeDatum.h"
@@ -10,6 +5,9 @@
 void CCaffeDatumList::PushBack(const shared_ptr<INeuralNetworkDatum>& datum)
 {
     shared_ptr<CCaffeDatum> datumImplPtr = dynamic_pointer_cast<CCaffeDatum>(datum);
+    if (!datumImplPtr) {
+        return;
+    }
     
     _blobs.push_back(datumImplPtr->GetBlob());
 }

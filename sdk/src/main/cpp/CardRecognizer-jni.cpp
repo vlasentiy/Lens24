@@ -109,32 +109,32 @@ extern "C" {
         env->SetIntField(jRectDst, bottomFieldID, cvRect.y + cvRect.width);
     }
 
-    static inline Lens24RecognizerOrientation getFromJOrientation(int jWorkAreaOrientation) {
+    static inline Lens24Orientation getFromJOrientation(int jWorkAreaOrientation) {
         switch (jWorkAreaOrientation) {
             case 1 :
-                return Lens24RecognizerOrientationPortrait; // WORK_AREA_ORIENTATION_PORTRAIT
+                return Lens24OrientationPortrait; // WORK_AREA_ORIENTATION_PORTRAIT
             case 2 :
-                return Lens24RecognizerOrientationPortraitUpsideDown; // WORK_AREA_ORIENTATION_PORTRAIT_UPSIDE_DOWN
+                return Lens24OrientationPortraitUpsideDown; // WORK_AREA_ORIENTATION_PORTRAIT_UPSIDE_DOWN
             case 3 :
-                return Lens24RecognizerOrientationLandscapeRight; // WORK_AREA_ORIENTATION_LANDSCAPE_RIGHT
+                return Lens24OrientationLandscapeRight; // WORK_AREA_ORIENTATION_LANDSCAPE_RIGHT
             case 4 :
-                return Lens24RecognizerOrientationLandscapeLeft; // WORK_AREA_ORIENTATION_LANDSCAPE_LEFT
+                return Lens24OrientationLandscapeLeft; // WORK_AREA_ORIENTATION_LANDSCAPE_LEFT
             default:
-                return Lens24RecognizerOrientationUnknown;
+                return Lens24OrientationUnknown;
         }
     }
 
-    static inline const char *woOrientationName(Lens24RecognizerOrientation v) {
+    static inline const char *woOrientationName(Lens24Orientation v) {
         switch (v) {
-            case Lens24RecognizerOrientationPortrait:
+            case Lens24OrientationPortrait:
                 return "Portrait";
-            case Lens24RecognizerOrientationPortraitUpsideDown:
+            case Lens24OrientationPortraitUpsideDown:
                 return "Portrait Upside-down";
-            case Lens24RecognizerOrientationLandscapeRight:
+            case Lens24OrientationLandscapeRight:
                 return "Landscape right";
-            case Lens24RecognizerOrientationLandscapeLeft:
+            case Lens24OrientationLandscapeLeft:
                 return "Landscape left";
-            case Lens24RecognizerOrientationUnknown:
+            case Lens24OrientationUnknown:
             default:
                 return "Unknown";
         }
@@ -150,7 +150,7 @@ extern "C" {
 
         stdPath += "/";
 
-        if (recognitionMode & Lens24RecognizerModeNumber) {
+        if (recognitionMode & Lens24ModeNumber) {
             UnzipFile(stdPath + "NumberRecognition/NumberRecognition.caffemodel");
             g_core->SetPathNumberRecognitionStruct(stdPath + "NumberRecognition/NumberRecognition.prototxt");
             g_core->SetPathNumberRecognitionModel(stdPath + "NumberRecognition/NumberRecognition.caffemodel");
@@ -164,7 +164,7 @@ extern "C" {
             g_core->SetPathNumberLocalizationYStruct(stdPath + "NumberLocalization/loc_y.prototxt");
         }
 
-        if (recognitionMode & Lens24RecognizerModeDate) {
+        if (recognitionMode & Lens24ModeDate) {
             UnzipFile(stdPath + "DateRecognition/DateRecognition.caffemodel");
             g_core->SetPathDateRecognitionModel(stdPath + "DateRecognition/DateRecognition.caffemodel");
             g_core->SetPathDateRecognitionStruct(stdPath + "DateRecognition/DateRecognition.prototxt");
@@ -181,7 +181,7 @@ extern "C" {
             g_core->SetPathDateLocalizationViola(stdPath + "DateLocalization/cascade_date.xml");
         }
 
-        if (recognitionMode & Lens24RecognizerModeName) {
+        if (recognitionMode & Lens24ModeName) {
             UnzipFile(stdPath + "NameLocalization/NameLocalizationX.caffemodel");
             g_core->SetPathNameLocalizationXModel(stdPath + "NameLocalization/NameLocalizationX.caffemodel");
             g_core->SetPathNameLocalizationXStruct(stdPath + "NameLocalization/NameLocalizationX.prototxt");
@@ -205,7 +205,7 @@ extern "C" {
         shared_ptr<ITorchDelegate> torchDelegate;
         ITorchDelegate::GetInstance(torchDelegate, env);
 
-        IRecognitionCore::GetInstance(g_core, coreDelegate, torchDelegate);
+        IRecognitionCore::GetInstance(g_core, coreDelegate, torchDelegate, PROCESS_FRAME_WIDTH);
     }
 
     JNIEXPORT void JNICALL
@@ -213,7 +213,7 @@ extern "C" {
                                                                                       jobject instance,
                                                                                       jint recognitionMode) {
         if (g_core == nullptr) return;
-        g_core->SetRecognitionMode((Lens24RecognizerMode)recognitionMode);
+        g_core->SetRecognitionMode((Lens24Mode)recognitionMode);
     }
 
     JNIEXPORT void JNICALL
@@ -327,10 +327,28 @@ extern "C" {
                                  frame_tmp_y,
                                  frame_tmp_uv,
                                  dst_wh,
-                                 dst_wh / 2
-            );
+                                 dst_wh / 2,
+                                 (int)dst_width,
+                                 Lens24PixelFormat::I420);
         } catch (...) {
             env->ThrowNew(env->FindClass("java/lang/Exception"), "ProcessFrame() error");
+        }
+
+        jclass dumpClass = env->FindClass("lens24/debug/Lens24FrameDump");
+        if (dumpClass != nullptr) {
+            jmethodID isEnabled = env->GetStaticMethodID(dumpClass, "isEnabled", "()Z");
+            jmethodID dump = env->GetStaticMethodID(dumpClass, "dumpPortraitI420",
+                    "(Landroid/content/Context;[B[BII)V");
+            if (isEnabled != nullptr && dump != nullptr && env->CallStaticBooleanMethod(dumpClass, isEnabled)) {
+                jbyteArray jy = env->NewByteArray((jsize)dst_wh);
+                jbyteArray juv = env->NewByteArray((jsize)(dst_wh / 2));
+                env->SetByteArrayRegion(jy, 0, (jsize)dst_wh, (const jbyte *)frame_tmp_y);
+                env->SetByteArrayRegion(juv, 0, (jsize)(dst_wh / 2), (const jbyte *)frame_tmp_uv);
+                env->CallStaticVoidMethod(dumpClass, dump, nullptr, jy, juv, (jint)dst_width, (jint)dst_height);
+                env->DeleteLocalRef(jy);
+                env->DeleteLocalRef(juv);
+            }
+            env->DeleteLocalRef(dumpClass);
         }
 
         env->ReleaseByteArrayElements(buffer_, (jbyte *) buffer, 0);

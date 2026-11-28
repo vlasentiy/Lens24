@@ -1,8 +1,3 @@
-//
-//  Utils.cpp
-//  CardRecognizer
-//
-//
 
 #include "Utils.h"
 #include <string>

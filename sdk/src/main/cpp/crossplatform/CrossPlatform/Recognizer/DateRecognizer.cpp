@@ -1,8 +1,3 @@
-//
-//  DateRecognizer.cpp
-//  CardRecognizer
-//
-//
 
 #include "DateRecognizer.h"
 #include "INeuralNetworkObjectFactory.h"
@@ -23,7 +18,7 @@ CDateRecognizer::~CDateRecognizer()
 {
 }
 
-void CDateRecognizer::SetRecognitionMode(Lens24RecognizerMode flag)
+void CDateRecognizer::SetRecognitionMode(Lens24Mode flag)
 {
     _mode = flag;
 }
@@ -80,11 +75,11 @@ bool CDateRecognizer::Deploy()
         _dateRecognitionNeuralNetwork = factory->CreateNeuralNetwork("", _pathDateRecognitionStruct, _pathDateRecognitionModel);
         _dateLocalizationNeuralNetworkL1 = factory->CreateNeuralNetwork("", _pathDateLocalization1Struct, _pathDateLocalization1Model);
         _dateLocalizationNeuralNetworkL0 = factory->CreateNeuralNetwork("", _pathDateLocalization0Struct, _pathDateLocalization0Model);
-
+        
         if (!_dateRecognitionNeuralNetwork || !_dateLocalizationNeuralNetworkL1 || !_dateLocalizationNeuralNetworkL0) {
             return false;
         }
-
+        
         return _dateRecognitionNeuralNetwork->IsDeployed() && _dateLocalizationNeuralNetworkL1->IsDeployed() && _dateLocalizationNeuralNetworkL0->IsDeployed() && cascadeFlag && _pathDateLocalizationViola.length() > 0;
     }
     
@@ -127,10 +122,17 @@ void CDateRecognizer::PredictDate(const vector<Mat>& digits, shared_ptr<INeuralN
 
 bool CDateRecognizer::ValidateDate(const shared_ptr<INeuralNetworkResultList>& dateResult, bool& stop)
 {
+    // Needs four digits (MMYY); an empty list would otherwise pass the confidence
+    // check below vacuously and then index out of range.
+    if (dateResult == nullptr || dateResult->Size() < 4) {
+        return false;
+    }
+    
     float minConfidence = 1.0;
     for(auto it=dateResult->Begin(); it != dateResult->End(); ++it)
     {
         shared_ptr<INeuralNetworkResult> result = *it;
+        if (!result) return false;
         minConfidence = MIN(minConfidence, result->GetMaxProbability());
     }
     
@@ -139,13 +141,18 @@ bool CDateRecognizer::ValidateDate(const shared_ptr<INeuralNetworkResultList>& d
     }
     
     shared_ptr<INeuralNetworkResult> firstResult = dateResult->GetAtIndex(0);
+    shared_ptr<INeuralNetworkResult> secondResult = dateResult->GetAtIndex(1);
+    shared_ptr<INeuralNetworkResult> thirdResult = dateResult->GetAtIndex(2);
+    shared_ptr<INeuralNetworkResult> fourthResult = dateResult->GetAtIndex(3);
     
+    if (!firstResult || !secondResult || !thirdResult || !fourthResult) {
+        return false;
+    }
     
     if (firstResult->GetMaxIndex() > 1) {
         return false;
     }
     
-    shared_ptr<INeuralNetworkResult> secondResult = dateResult->GetAtIndex(1);
     if (firstResult->GetMaxIndex() == 1 && secondResult->GetMaxIndex() > 2) {
         return false;
     }
@@ -154,13 +161,12 @@ bool CDateRecognizer::ValidateDate(const shared_ptr<INeuralNetworkResultList>& d
         return false;
     }
     
-    shared_ptr<INeuralNetworkResult> thirdResult = dateResult->GetAtIndex(2);
     if (thirdResult->GetMaxIndex() == 0 || thirdResult->GetMaxIndex() > 2) {
         return false;
     }
     
     if (firstResult->GetMaxIndex() == 1 && thirdResult->GetMaxIndex() == 1
-            && secondResult->GetMaxIndex() == 1 && dateResult->GetAtIndex(3)->GetMaxIndex() == 1) {
+            && secondResult->GetMaxIndex() == 1 && fourthResult->GetMaxIndex() == 1) {
         return false;
     }
 
@@ -189,7 +195,10 @@ bool CDateRecognizer::RefineDateLocationL0(Mat& dateMat, const vector<cv::Point>
             Predict({roiMatLow}, neuralNetworkResultList, _dateLocalizationNeuralNetworkL0);
             
             shared_ptr<INeuralNetworkResult> result = neuralNetworkResultList->GetAtIndex(0);
+            if (!result) return false;
+
             vector<pair<int, float>> data = result->GetRawResult();
+            if (data.size() < 2) return false;
             
             // apply refinment to original rects
             cv::Point shift = cv::Point(cvRound(data.at(0).second*72.0), cvRound(data.at(1).second*16.0));
@@ -221,7 +230,10 @@ bool CDateRecognizer::RefineDateLocationL1(Mat& dateMat, const vector<cv::Point>
             Predict({dateMat(extendedRect)}, neuralNetworkResultList, _dateLocalizationNeuralNetworkL1);
             
             shared_ptr<INeuralNetworkResult> result = neuralNetworkResultList->GetAtIndex(0);
+            if (!result) return false;
+
             vector<pair<int, float>> data = result->GetRawResult();
+            if (data.size() < 2) return false;
             
             // apply refinment to original rects
             cv::Point shift = cv::Point(cvRound(data.at(0).second*12.0), cvRound(data.at(1).second*8.0));
@@ -240,33 +252,21 @@ shared_ptr<INeuralNetworkResultList> CDateRecognizer::Process(cv::Mat& frame, ve
 {
     shared_ptr<INeuralNetworkResultList> finalResult = nullptr;
     
+    if (!CUtils::ValidateROI(frame, dateWindowRect)) return nullptr;
+    
     Mat dateMat = frame(dateWindowRect);
-
+    
     std::vector<cv::Rect> dateRects;
-    std::vector<int> rejectLevels;
-    std::vector<double> levelWeights;
-    _dateCascade.detectMultiScale(dateMat, dateRects, rejectLevels, levelWeights, 1.01, 1,
-            0 | cv::CASCADE_SCALE_IMAGE, cv::Size(96, 26), cv::Size(100, 30), true);
-
+    _dateCascade.detectMultiScale(dateMat, dateRects, 1.01, 1, 0|CV_HAAR_SCALE_IMAGE, cv::Size(96, 26), cv::Size(100, 30));
+    
     // find rough location of the rects using Viola-Jones cascade
     if (dateRects.size() == 0) return nullptr;
     
     // we are going to process only first rectsLimit rect
     const int rectsLimit = 1;
-
+    
     if (dateRects.size() > rectsLimit) {
-        std::vector<cv::Rect> newDateRects(rectsLimit);
-        partial_sort_copy(dateRects.begin(), dateRects.end(), newDateRects.begin(), newDateRects.end(),
-                [&levelWeights,&dateRects](const cv::Rect &r1, const cv::Rect &r2) {
-            auto pos1 = find(dateRects.begin(), dateRects.end(), r1) - dateRects.begin();
-            auto pos2 = find(dateRects.begin(), dateRects.end(), r2) - dateRects.begin();
-            if (levelWeights[pos1] != levelWeights[pos2]) return levelWeights[pos1] > levelWeights[pos2];
-            if (r1.x != r2.x) return r1.x < r2.x;
-            if (r1.y != r2.y) return r1.y < r2.y;
-            if (r1.width != r2.width) return r1.width < r2.width;
-            return r1.height < r2.height;
-        });
-        dateRects = std::move(newDateRects);
+        dateRects.erase(dateRects.begin()+rectsLimit, dateRects.end());
     }
     
     // create vector of rects centers, we use it to refine location by regression NN

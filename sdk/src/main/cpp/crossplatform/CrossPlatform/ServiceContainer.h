@@ -1,8 +1,3 @@
-//
-//  ServiceContainer.h
-//  CardRecognizer
-//
-//
 
 #ifndef __CardRecognizer__ServiceContainer__
 #define __CardRecognizer__ServiceContainer__
@@ -91,14 +86,17 @@ bool CServiceContainer::mapSingleInstanceTypeToGenerator(const type_info &regist
         _singleInstances.insert(make_pair(type_index(registrationType), dynamic_pointer_cast<IBaseObj>(singleInstance)));
     }
     
-    // Create the "generator" function object
-    ServiceGenerator generateType = [&registrationType](shared_ptr<IServiceContainer> container)->shared_ptr<IBaseObj> {
+    // Create the "generator" function object.
+    // Capture the type_info by pointer, not by reference: the closure outlives this
+    // call, and capturing the reference parameter itself would dangle.
+    const type_info *registrationTypePtr = &registrationType;
+    ServiceGenerator generateType = [registrationTypePtr](shared_ptr<IServiceContainer> container)->shared_ptr<IBaseObj> {
         shared_ptr<IBaseObj> singleInstance;
         shared_ptr<CServiceContainer> concreteContainer = static_pointer_cast<CServiceContainer>(container);
         
         if (concreteContainer != 0)
         {
-            singleInstance = concreteContainer->getSingleInstance(registrationType);
+            singleInstance = concreteContainer->getSingleInstance(*registrationTypePtr);
         }
         return singleInstance;
     };

@@ -17,6 +17,8 @@ import lens24.ndk.RecognitionConstants.RecognitionMode;
 
 import java.io.IOException;
 
+import lens24.debug.Lens24FrameDump;
+
 final class RecognitionCoreNdk implements RecognitionCoreImpl {
 
     private static final int MESSAGE_RESULT_RECEIVED = 1;
@@ -73,6 +75,7 @@ final class RecognitionCoreNdk implements RecognitionCoreImpl {
     private RecognitionCoreNdk(Context appContext) {
         nativeInit();
         mAppContext = appContext.getApplicationContext();
+        Lens24FrameDump.setStorageContext(mAppContext);
 
         mMainThreadHandler = new Handler(Looper.getMainLooper(), msg -> {
             switch (msg.what) {

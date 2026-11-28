@@ -125,10 +125,10 @@ void CRecognitionCoreDelegate::RecognitionDidFinish(const shared_ptr<IRecognitio
 
     try {
         // isFirst
-        jisFirst = (jboolean) (resultFlags & Lens24RecognizerModeNumber ? JNI_TRUE : JNI_FALSE);
+        jisFirst = (jboolean) (resultFlags & Lens24ModeNumber ? JNI_TRUE : JNI_FALSE);
 
         // isFinal
-        jisFinal = (jboolean) (resultFlags & Lens24RecognizerModeName ? JNI_TRUE : JNI_FALSE);
+        jisFinal = (jboolean) (resultFlags & Lens24ModeName ? JNI_TRUE : JNI_FALSE);
 
         // number
         shared_ptr<INeuralNetworkResultList> numberResult = result->GetNumberResult();

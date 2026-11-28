@@ -1,8 +1,3 @@
-//
-//  CaffeDatum.cpp
-//  CardRecognizer
-//
-//
 
 #include "CaffeDatum.h"
 

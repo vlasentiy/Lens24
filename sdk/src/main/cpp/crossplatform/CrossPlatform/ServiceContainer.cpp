@@ -1,8 +1,3 @@
-//
-//  ServiceContainer.cpp
-//  CardRecognizer
-//
-//
 
 #include "ServiceContainer.h"
 #include "CaffeObjectFactory.h"

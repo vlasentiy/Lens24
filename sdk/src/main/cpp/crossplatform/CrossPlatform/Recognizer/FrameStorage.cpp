@@ -1,8 +1,3 @@
-//
-//  FrameStorage.cpp
-//  CardRecognizer
-//
-//
 
 #include <Eigen>
 
@@ -13,28 +8,8 @@
 
 static const Size lowSize = Size(660,416);
 
-CFrameStorage::CFrameStorage() : _grayOrientation(Lens24RecognizerOrientationUnknown), _yuvOrientation(Lens24RecognizerOrientationUnknown)
+CFrameStorage::CFrameStorage() : _grayOrientation(Lens24OrientationUnknown), _yuvOrientation(Lens24OrientationUnknown)
 {
-    int bufferHeightY = 1280;
-    int bytesPerRowY = 720;
-    
-    int bufferHeightUV = 640;
-    int bytesPerRowUV = 720;
-    
-    _bufferSizeY = bufferHeightY * bytesPerRowY;
-    _bufferY = malloc(_bufferSizeY);
-    
-    _bufferSizeUV = bufferHeightUV * bytesPerRowUV;
-    _bufferUV = malloc(_bufferSizeUV);
-
-    if (_bufferY == nullptr || _bufferUV == nullptr) {
-        free(_bufferY);
-        free(_bufferUV);
-        _bufferY = nullptr;
-        _bufferUV = nullptr;
-        _bufferSizeY = 0;
-        _bufferSizeUV = 0;
-    }
 }
 
 CFrameStorage::~CFrameStorage()
@@ -44,13 +19,46 @@ CFrameStorage::~CFrameStorage()
     free(_bufferUV);
 }
 
-bool CFrameStorage::SetRawFrame(const Mat& rawFrame, const vector<ParametricLine>& edges, Lens24RecognizerOrientation orientation)
+bool CFrameStorage::SetBufferSizes(size_t bufferSizeY, size_t bufferSizeUV)
+{
+    if (bufferSizeY == 0 || bufferSizeUV == 0) {
+        return false;
+    }
+
+    if (_bufferY != nullptr && _bufferUV != nullptr &&
+        _bufferSizeY == bufferSizeY && _bufferSizeUV == bufferSizeUV) {
+        return true;
+    }
+
+    free(_bufferY);
+    free(_bufferUV);
+
+    _bufferY = malloc(bufferSizeY);
+    _bufferUV = malloc(bufferSizeUV);
+
+    if (_bufferY == nullptr || _bufferUV == nullptr) {
+        free(_bufferY);
+        free(_bufferUV);
+        _bufferY = nullptr;
+        _bufferUV = nullptr;
+        _bufferSizeY = 0;
+        _bufferSizeUV = 0;
+        return false;
+    }
+
+    _bufferSizeY = bufferSizeY;
+    _bufferSizeUV = bufferSizeUV;
+
+    return true;
+}
+
+bool CFrameStorage::SetRawFrame(const Mat& rawFrame, const vector<ParametricLine>& edges, Lens24Orientation orientation)
 {
     if (!NormalizeMatrix(rawFrame, edges, _frame)) return false;
 
     _grayOrientation = orientation;
     
-    if (_grayOrientation != Lens24RecognizerOrientationPortraitUpsideDown && _grayOrientation != Lens24RecognizerOrientationPortrait) {
+    if (_grayOrientation != Lens24OrientationPortraitUpsideDown && _grayOrientation != Lens24OrientationPortrait) {
         
         CUtils::RotateMatrix90n(_frame, _frame, 90);
     }
@@ -62,6 +70,8 @@ bool CFrameStorage::SetRawFrame(const Mat& rawFrame, const vector<ParametricLine
 
 bool CFrameStorage::NormalizeMatrix(const Mat& matrix, const vector<ParametricLine>& edges, Mat& resultMatrix)
 {
+    if (matrix.empty()) return false;
+
     vector<cv::Point> corners = {cv::Point(0,0),cv::Point(0,0),cv::Point(0,0),cv::Point(0,0)};
     
     if (!FindIntersectCorners(corners, edges)) return false;
@@ -72,7 +82,7 @@ bool CFrameStorage::NormalizeMatrix(const Mat& matrix, const vector<ParametricLi
 
 }
 
-void CFrameStorage::SetRawY(const void* rawY, const void* rawUV, const vector<ParametricLine>& edges, Lens24RecognizerOrientation orientation)
+void CFrameStorage::SetRawY(const void* rawY, const void* rawUV, const vector<ParametricLine>& edges, Lens24Orientation orientation)
 {
     if (_bufferY == nullptr || _bufferUV == nullptr || rawY == nullptr || rawUV == nullptr) {
         return;
@@ -106,7 +116,7 @@ const void* CFrameStorage::GetYMat()
     return _bufferY;
 }
 
-const Lens24RecognizerOrientation CFrameStorage::GetYUVOrientation()
+const Lens24Orientation CFrameStorage::GetYUVOrientation()
 {
     return _yuvOrientation;
 }

@@ -1,8 +1,3 @@
-//
-//  CaffeResultList.h
-//  CardRecognizer
-//
-//
 
 #ifndef __CardRecognizer__CaffeResultList__
 #define __CardRecognizer__CaffeResultList__

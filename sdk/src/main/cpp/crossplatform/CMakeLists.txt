@@ -40,6 +40,7 @@ target_compile_options(crossplatform PRIVATE
 target_include_directories(crossplatform
         PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
         CrossPlatform
         CrossPlatform/CaffePredictor
         CrossPlatform/CV

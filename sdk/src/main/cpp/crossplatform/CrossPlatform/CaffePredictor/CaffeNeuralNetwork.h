@@ -1,8 +1,3 @@
-//
-//  CaffeNeuralNetwork.h
-//  CardRecognizer
-//
-//
 
 #ifndef __CardRecognizer__CaffeNeuralNetwork__
 #define __CardRecognizer__CaffeNeuralNetwork__
@@ -37,7 +32,7 @@ public:
     
 private:
     
-    void ProcessResult(const caffe::Blob<float>* prob, shared_ptr<INeuralNetworkResultList>& resultList);
+    void ProcessResult(const caffe::Blob<float>* prob, shared_ptr<INeuralNetworkResultList>& resultList, int sampleCount);
     
 private:
     

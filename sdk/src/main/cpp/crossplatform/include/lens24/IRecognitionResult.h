@@ -1,0 +1,43 @@
+#ifndef LENS24_IRECOGNITION_RESULT_H
+#define LENS24_IRECOGNITION_RESULT_H
+
+#include "lens24/IBaseObj.h"
+
+class INeuralNetworkResultList;
+
+using namespace std;
+
+enum {
+    RecognitionStatusIdle = (1 << 0),
+    RecognitionStatusNumber = (1 << 1),
+    RecognitionStatusDate = (1 << 2),
+    RecognitionStatusName = (1 << 3),
+    RecognitionStatusCompleted = (1 << 4),
+};
+typedef char RecognitionStatus;
+
+class IRecognitionResult : public IBaseObj {
+public:
+    virtual ~IRecognitionResult() {}
+
+    virtual void Reset() = 0;
+    virtual shared_ptr<INeuralNetworkResultList> GetNumberResult() const = 0;
+    virtual shared_ptr<INeuralNetworkResultList> GetDateResult() const = 0;
+    virtual shared_ptr<INeuralNetworkResultList> GetNameResult() const = 0;
+    virtual RecognitionStatus GetRecognitionStatus() const = 0;
+    virtual cv::Mat GetCardImage() const = 0;
+    virtual cv::Rect GetNumberRect() const = 0;
+    virtual cv::Rect GetDateRect() const = 0;
+    virtual std::string GetPostprocessedName() const = 0;
+
+    virtual void SetNumberResult(shared_ptr<INeuralNetworkResultList> result) = 0;
+    virtual void SetDateResult(shared_ptr<INeuralNetworkResultList> result) = 0;
+    virtual void SetNameResult(shared_ptr<INeuralNetworkResultList> result) = 0;
+    virtual void SetRecognitionStatus(RecognitionStatus status) = 0;
+    virtual void SetCardImage(cv::Mat cardImage) = 0;
+    virtual void SetNumberRect(cv::Rect panRect) = 0;
+    virtual void SetDateRect(cv::Rect panRect) = 0;
+    virtual void SetPostprocessedName(std::string name) = 0;
+};
+
+#endif /* LENS24_IRECOGNITION_RESULT_H */

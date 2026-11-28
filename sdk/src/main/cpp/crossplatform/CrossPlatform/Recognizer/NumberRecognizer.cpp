@@ -1,8 +1,3 @@
-//
-//  NumberRecognizer.cpp
-//  CardRecognizer
-//
-//
 
 #include "NumberRecognizer.h"
 #include "IServiceContainer.h"
@@ -37,7 +32,7 @@ CNumberRecognizer::~CNumberRecognizer()
 {
 }
 
-void CNumberRecognizer::SetRecognitionMode(Lens24RecognizerMode flag)
+void CNumberRecognizer::SetRecognitionMode(Lens24Mode flag)
 {
     _mode = flag;
 }
@@ -85,11 +80,11 @@ bool CNumberRecognizer::Deploy()
         _localizationNeuralNetworkY = factory->CreateNeuralNetwork("", _pathNumberLocalizationYStruct, _pathNumberLocalizationYModel);
         
         _localizationNeuralNetworkX = factory->CreateNeuralNetwork("", _pathNumberLocalizationXStruct, _pathNumberLocalizationXModel);
-
+        
         if (!_recognitionNeuralNetwork || !_localizationNeuralNetworkY || !_localizationNeuralNetworkX) {
             return false;
         }
-
+        
         return _localizationNeuralNetworkY->IsDeployed() &&
                 _localizationNeuralNetworkX->IsDeployed() && _recognitionNeuralNetwork->IsDeployed();
     }
@@ -154,13 +149,16 @@ vector<Mat> CNumberRecognizer::SplitBlock(const Mat& mat, int xPos, int yPos, in
 
 shared_ptr<INeuralNetworkResultList> CNumberRecognizer::Process(cv::Mat& matrix, cv::Rect& boundingRect)
 {
-    Mat numberWindow = matrix(numberWindowRect);
-    
     const int padding = 10;
     
     cv::Rect extendedRect = cv::Rect(numberWindowRect.x - padding, numberWindowRect.y - padding,
                                      numberWindowRect.width + padding*2, numberWindowRect.height + padding*2);
     
+    if (!CUtils::ValidateROI(matrix, numberWindowRect) || !CUtils::ValidateROI(matrix, extendedRect)) {
+        return nullptr;
+    }
+    
+    Mat numberWindow = matrix(numberWindowRect);
     Mat extendedNumberWindow = matrix(extendedRect);
     
     vector<cv::Point> points = {cv::Point(0,0),cv::Point(0,0),cv::Point(0,0),cv::Point(0,0)};
@@ -193,7 +191,10 @@ bool CNumberRecognizer::PreLocalize(Mat& numberWindow, Mat& matrix, vector<cv::P
         Predict({histY}, neuralNetworkResultListY, _localizationNeuralNetworkY);
         
         shared_ptr<INeuralNetworkResult> resultY = neuralNetworkResultListY->GetAtIndex(0);
+        if (!resultY) return false;
+
         vector<pair<int, float>> data = resultY->GetRawResult();
+        if (data.empty()) return false;
         
         for (cv::Point& point : points) {
             point.y = cvRound(data.at(0).second*23.0);
@@ -220,10 +221,13 @@ bool CNumberRecognizer::PreLocalize(Mat& numberWindow, Mat& matrix, vector<cv::P
         Predict(blocks, neuralNetworkResultListX, _localizationNeuralNetworkX);
         
         int k=0;
-        for (auto it = neuralNetworkResultListX->Begin(); it != neuralNetworkResultListX->End(); ++it, ++k) {
+        for (auto it = neuralNetworkResultListX->Begin(); it != neuralNetworkResultListX->End() && k < (int)points.size(); ++it, ++k) {
             
             shared_ptr<INeuralNetworkResult> resultItem = *it;
+            if (!resultItem) return false;
+
             vector<pair<int, float>> data = resultItem->GetRawResult();
+            if (data.empty()) return false;
             
             points[k].x = cvRound(data.at(0).second*24) + 2; // magic +2
         }
@@ -290,11 +294,15 @@ bool CNumberRecognizer::ValidateNumber(const shared_ptr<INeuralNetworkResultList
     
     int non = 0;
     
+    if (result == nullptr || result->Size() == 0) {
+        return false;
+    }
+    
     for(INeuralNetworkResultList::ResultIterator it=result->Begin(); it != result->End(); ++it)
     {
         shared_ptr<INeuralNetworkResult> result = *it;
         
-        if (result->GetMaxProbability() < threshold) {
+        if (!result || result->GetMaxProbability() < threshold) {
             non++;
         }
     }
@@ -316,7 +324,7 @@ bool CNumberRecognizer::CheckSum(const shared_ptr<INeuralNetworkResultList>& res
         if (!result) continue;
         number.push_back(result->GetMaxIndex());
     }
-
+    
     if (number.size() < 2) {
         return false;
     }

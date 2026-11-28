@@ -1,8 +1,3 @@
-//
-//  CaffeObjectFactory.h
-//  CardRecognizer
-//
-//
 
 #ifndef __CardRecognizer__CaffeObjectFactory__
 #define __CardRecognizer__CaffeObjectFactory__

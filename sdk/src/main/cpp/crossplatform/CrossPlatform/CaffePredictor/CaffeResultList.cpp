@@ -1,8 +1,3 @@
-//
-//  CaffeResultList.cpp
-//  CardRecognizer
-//
-//
 
 #include "CaffeResultList.h"
 
@@ -30,7 +25,13 @@ int CCaffeResultList::Size() const
 
 shared_ptr<INeuralNetworkResult> CCaffeResultList::GetAtIndex(int idx)
 {
-    return _resultList.at(idx);
+    // Returns null rather than throwing: callers run on a detached thread where an
+    // escaping exception would call std::terminate.
+    if (idx < 0 || idx >= (int)_resultList.size()) {
+        return nullptr;
+    }
+
+    return _resultList[idx];
 }
 
 float CCaffeResultList::GetMeanConfidence() const

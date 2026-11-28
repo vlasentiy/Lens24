@@ -1,8 +1,3 @@
-//
-//  NameRecognizer.cpp
-//  CardRecognizer
-//
-//
 
 #include "NameRecognizer.h"
 #include "IServiceContainer.h"
@@ -34,7 +29,7 @@ CNameRecognizer::~CNameRecognizer()
 {
 }
 
-void CNameRecognizer::SetRecognitionMode(Lens24RecognizerMode flag)
+void CNameRecognizer::SetRecognitionMode(Lens24Mode flag)
 {
     _mode = flag;
 }
@@ -113,6 +108,8 @@ shared_ptr<INeuralNetworkResultList> CNameRecognizer::Process(cv::Mat& matrix, v
 {
     vector<Rect> charRects;
     
+    if (!CUtils::ValidateROI(matrix, nameWindowRect)) return nullptr;
+    
     Mat nameMat = matrix(nameWindowRect);
     
     _yCascade.detectMultiScale(nameMat, charRects, 1.05, 3, 0 | cv::CASCADE_SCALE_IMAGE, cv::Size(charSize.width-1, charSize.height-1), cv::Size(charSize.width+1, charSize.height+1));
@@ -187,15 +184,27 @@ shared_ptr<INeuralNetworkResultList> CNameRecognizer::Process(cv::Mat& matrix, v
 
                 cv::Rect doubleRect = cv::Rect(cvRound(xCoord[bestIndex]), 2, 44, 28);
                 
-                if (CUtils::ValidateROI(nameMat, doubleRect)) {
+                if (CUtils::ValidateROI(xLoc, doubleRect)) {
                     Mat doubleCharsMat = xLoc(doubleRect);
                     
                     shared_ptr<INeuralNetworkResultList> refineResult = factory->CreateNeuralNetworkResultList();
                     
                     Predict({doubleCharsMat}, refineResult, _localizationXNeuralNetwork);
                     
+                    if (refineResult->Size() < 1) {
+                        return nullptr;
+                    }
+
                     shared_ptr<INeuralNetworkResult> result = refineResult->GetAtIndex(0);
+                    if (!result) {
+                        return nullptr;
+                    }
+
                     vector<pair<int, float>> data = result->GetRawResult();
+                    if (data.size() < 2) {
+                        return nullptr;
+                    }
+
                     float newBest = xCoord[bestIndex] + (data.at(0).second+data.at(1).second)*22.0; //(x0+x1)/2 * 44
                     
                     
@@ -225,13 +234,21 @@ shared_ptr<INeuralNetworkResultList> CNameRecognizer::Process(cv::Mat& matrix, v
                     for (float x : charRects) {
                         
                         int roundedX = cvRound(x);
-                        cv::Rect charRect(roundedX, 1, 20, 29);
-                        if (CUtils::ValidateROI(xLoc, charRect)) {
-                            chars.push_back(xLoc(charRect));
+                        // The localization net is an unbounded regression, so the seed
+                        // position can land outside xLoc; an unchecked ROI throws here.
+                        cv::Rect charRect = cv::Rect(roundedX, 1, charSize.width, charSize.height);
+                        if (!CUtils::ValidateROI(xLoc, charRect)) {
+                            continue;
                         }
+
+                        chars.push_back(xLoc(charRect));
                         count++;
 
                         if (count == 22) break;
+                    }
+
+                    if (chars.empty()) {
+                        return nullptr;
                     }
                     
                     shared_ptr<INeuralNetworkResultList> charResult = factory->CreateNeuralNetworkResultList();
@@ -256,23 +273,24 @@ shared_ptr<INeuralNetworkResultList> CNameRecognizer::Process(cv::Mat& matrix, v
                     for (INeuralNetworkResultList::ResultIterator it = charResult->Begin(); it != charResult->End(); ++it) {
                         
                         shared_ptr<INeuralNetworkResult> resultItem = *it;
+                        if (!resultItem) continue;
+
                         int charIdx = resultItem->GetMaxIndex();
+                        if (charIdx < 0 || charIdx >= (int)alphabet.size()) continue;
                         
                         if (charIdx > 0) charsCount++;
                         
-                        shared_ptr<INeuralNetworkResult> result = *it;
-                        
-                        if (result->GetMaxProbability() < threshold) {
+                        if (resultItem->GetMaxProbability() < threshold) {
                             non++;
                         }
 
-                        if (charIdx >= 0 && charIdx < (int)alphabet.size()) {
-                            resultStr += alphabet[charIdx];
-                            resultStr0 += "  " + alphabet[charIdx] + "  ";
-                        }
+                        resultStr += alphabet[charIdx];
+
+                
+                        resultStr0 += "  " + alphabet[charIdx] + "  ";
                         
-                        int secondIndex;
-                        float probabilityDiff;
+                        int secondIndex = 0;
+                        float probabilityDiff = 0.0;
 
                         resultItem->GetSecondValue(secondIndex, probabilityDiff);
                         if (secondIndex >= 0 && secondIndex < (int)alphabet.size()) {
@@ -288,9 +306,8 @@ shared_ptr<INeuralNetworkResultList> CNameRecognizer::Process(cv::Mat& matrix, v
                     
                     if (charsCount > 5 && non < maxDoubtfulCount) {
                      
-                        const auto isNotSpace = [](unsigned char c) { return !std::isspace(c); };
-                        resultStr.erase(resultStr.begin(), std::find_if(resultStr.begin(), resultStr.end(), isNotSpace));
-                        resultStr.erase(std::find_if(resultStr.rbegin(), resultStr.rend(), isNotSpace).base(), resultStr.end());
+                        resultStr.erase(resultStr.begin(), std::find_if(resultStr.begin(), resultStr.end(), [](int c) {return !std::isspace(c);}));
+                        resultStr.erase(std::find_if(resultStr.rbegin(), resultStr.rend(), [](int c) {return !std::isspace(c);}).base(), resultStr.end());
 
                         istringstream iss(resultStr);
                         

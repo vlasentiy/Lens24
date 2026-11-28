@@ -1,8 +1,3 @@
-//
-//  CaffeDatum.h
-//  CardRecognizer
-//
-//
 
 #ifndef __CardRecognizer__CaffeDatum__
 #define __CardRecognizer__CaffeDatum__

@@ -1,8 +1,3 @@
-//
-//  CaffeObjectFactory.cpp
-//  CardRecognizer
-//
-//
 
 #include "CaffeObjectFactory.h"
 

@@ -9,6 +9,7 @@ import com.airbnb.lottie.LottieAnimationView;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import lens24.debug.Lens24FrameDump;
 
 public class IntroActivity extends AppCompatActivity {
 
@@ -24,6 +25,7 @@ public class IntroActivity extends AppCompatActivity {
         findViewById(R.id.button_next).setOnClickListener(view -> goToCardDetails());
         LottieAnimationView lottie = findViewById(R.id.lens24_lottieView);
         lottie.setOnLongClickListener(view -> {
+            Lens24FrameDump.setEnabled(!Lens24FrameDump.isEnabled());
             lottie.playAnimation();
             return true;
         });
