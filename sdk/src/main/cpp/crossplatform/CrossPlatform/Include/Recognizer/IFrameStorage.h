@@ -2,8 +2,6 @@
 //  IFrameStorage.h
 //  CardRecognizer
 //
-//  Created by Vladimir Tchernitski on 11/01/16.
-//  Copyright © 2016 Vladimir Tchernitski. All rights reserved.
 //
 
 #ifndef IFrameStorage_h

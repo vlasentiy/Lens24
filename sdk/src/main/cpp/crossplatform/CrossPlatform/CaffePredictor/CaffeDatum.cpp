@@ -2,8 +2,6 @@
 //  CaffeDatum.cpp
 //  CardRecognizer
 //
-//  Created by Vladimir Tchernitski on 09/06/15.
-//  Copyright (c) 2015 Vladimir Tchernitski. All rights reserved.
 //
 
 #include "CaffeDatum.h"

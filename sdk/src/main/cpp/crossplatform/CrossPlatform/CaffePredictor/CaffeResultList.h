@@ -2,8 +2,6 @@
 //  CaffeResultList.h
 //  CardRecognizer
 //
-//  Created by Vladimir Tchernitski on 08/06/15.
-//  Copyright (c) 2015 Vladimir Tchernitski. All rights reserved.
 //
 
 #ifndef __CardRecognizer__CaffeResultList__

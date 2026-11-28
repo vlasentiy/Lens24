@@ -2,8 +2,6 @@
 //  TorchManager.cpp
 //  CardRecognizer
 //
-//  Created by Vladimir Tchernitski on 20/01/16.
-//  Copyright © 2016 Vladimir Tchernitski. All rights reserved.
 //
 
 #include "TorchManager.h"

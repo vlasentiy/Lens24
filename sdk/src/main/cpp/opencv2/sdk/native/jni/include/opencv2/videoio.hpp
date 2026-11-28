@@ -507,7 +507,6 @@ enum { CAP_PROP_IOS_DEVICE_FOCUS        = 9001,
 */
 
 //! Properties of cameras available through Smartek Giganetix Ethernet Vision backend
-/* --- Vladimir Litvinenko (litvinenko.vladimir@gmail.com) --- */
 enum { CAP_PROP_GIGA_FRAME_OFFSET_X   = 10001,
        CAP_PROP_GIGA_FRAME_OFFSET_Y   = 10002,
        CAP_PROP_GIGA_FRAME_WIDTH_MAX  = 10003,

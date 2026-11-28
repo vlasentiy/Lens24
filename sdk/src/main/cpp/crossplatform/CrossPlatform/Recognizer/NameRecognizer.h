@@ -2,8 +2,6 @@
 //  NameRecognizer.h
 //  CardRecognizer
 //
-//  Created by Vladimir Tchernitski on 08/02/16.
-//  Copyright © 2016 Vladimir Tchernitski. All rights reserved.
 //
 
 #ifndef NameRecognizer_h

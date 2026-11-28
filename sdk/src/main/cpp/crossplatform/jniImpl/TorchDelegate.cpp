@@ -2,8 +2,6 @@
 //  TorchDelegate.m
 //  CardRecognizer
 //
-//  Created by Vladimir Tchernitski on 28/10/15.
-//  Copyright © 2015 Vladimir Tchernitski. All rights reserved.
 //
 
 #include "ITorchDelegate.h"
