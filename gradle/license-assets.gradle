@@ -1,11 +1,13 @@
 // Copies license notices into assets/licenses/ for AAR/APK redistribution (BSD/Apache/MIT attribution).
 
 def licenseAssetsRoot = layout.buildDirectory.dir("generated/licenseAssets")
+// lens24a repo root (sdk/ or demo/ when this script is applied).
+def lens24RepoRoot = project.projectDir.parentFile
 
 tasks.register("prepareLicenseAssets", Copy) {
     into(licenseAssetsRoot.map { it.dir("licenses") })
-    from(rootProject.file("LICENSE.md"))
-    from(rootProject.file("LICENSE-ThirdParty.txt"))
+    from(new File(lens24RepoRoot, "LICENSE.md"))
+    from(new File(lens24RepoRoot, "LICENSE-ThirdParty.txt"))
     if (project.name == "demo") {
         from(project.file("LICENSE-ThirdParty-Demo.txt"))
     }
