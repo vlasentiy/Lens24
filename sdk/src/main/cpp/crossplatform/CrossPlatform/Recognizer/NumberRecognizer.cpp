@@ -313,6 +313,7 @@ bool CNumberRecognizer::CheckSum(const shared_ptr<INeuralNetworkResultList>& res
     for(INeuralNetworkResultList::ResultIterator it=result->Begin(); it != result->End(); ++it)
     {
         shared_ptr<INeuralNetworkResult> result = *it;
+        if (!result) continue;
         number.push_back(result->GetMaxIndex());
     }
 
@@ -320,11 +321,12 @@ bool CNumberRecognizer::CheckSum(const shared_ptr<INeuralNetworkResultList>& res
         return false;
     }
     
-    if (number[0] != 5 && number[0] != 4 && number[0] != 2) {
+    if (number[0] != 5 && number[0] != 4 && number[0] != 2 && number[0] != 9 && number[0] != 6) {
         return false;
     }
     
-    if(number[0] == 2 && number[1] != 2) {
+    // 22xx: Mir 2200-2204 and Mastercard 2221-2229; 23xx-27xx: Mastercard 2-series up to 2720.
+    if (number[0] == 2 && (number[1] < 2 || number[1] > 7)) {
         return false;
     }
     
