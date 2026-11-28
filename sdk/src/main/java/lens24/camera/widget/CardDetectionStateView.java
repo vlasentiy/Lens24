@@ -36,12 +36,19 @@ public class CardDetectionStateView extends View {
     private static final boolean DBG = Constants.DEBUG;
     private static final String TAG = "CardDetectionStateView";
 
-    private static final float RECT_CORNER_LINE_STROKE_WIDTH = 5f;
+    /** PortraitFrame.pdf top-left corner module (same as iOS WOPortraitFrame* metrics). */
+    private static final float PORTRAIT_FRAME_CORNER_MODULE = 132f;
+    private static final float PORTRAIT_FRAME_BORDER_WIDTH = 15f;
+    private static final float PORTRAIT_FRAME_EDGE_CORNER_INSET = 33f;
 
-    private static final float RECT_CORNER_VIEWPORT_SIZE = 36f;
+    private static final float RECT_CORNER_VIEWPORT_SIZE = 48f;
+
+    private static final float RECT_CORNER_LINE_STROKE_WIDTH =
+            PORTRAIT_FRAME_BORDER_WIDTH * RECT_CORNER_VIEWPORT_SIZE / PORTRAIT_FRAME_CORNER_MODULE;
 
     /** Inset along each bracket arm before the straight detection-edge segment (viewport units). */
-    private static final float RECT_CORNER_ARC_EXTENT = 5f;
+    private static final float RECT_CORNER_ARC_EXTENT =
+            PORTRAIT_FRAME_EDGE_CORNER_INSET * RECT_CORNER_VIEWPORT_SIZE / PORTRAIT_FRAME_CORNER_MODULE;
 
     private static final int TOP_EDGE = RecognitionConstants.DETECTED_BORDER_TOP;
     private static final int BOTTOM_EDGE = RecognitionConstants.DETECTED_BORDER_BOTTOM;
