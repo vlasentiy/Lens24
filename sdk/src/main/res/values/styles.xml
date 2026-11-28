@@ -63,7 +63,8 @@
     <!-- Scan UI only ({@code lens24_fragment_scan_card} manual-input). Not a theme default. -->
     <style name="lens24_Widget.Button.ScanManualInput" parent="Widget.Material3.Button.OutlinedButton">
         <item name="android:textAllCaps">false</item>
-        <item name="cornerRadius">@dimen/lens24_manual_input_button_corner_radius</item>
+        <item name="android:minHeight">@dimen/lens24_bottom_action_button_min_height</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.Material3.Corner.Full</item>
         <item name="strokeWidth">@dimen/lens24_manual_input_button_stroke_width</item>
         <item name="backgroundTint">@color/lens24_default_window_background</item>
     </style>
