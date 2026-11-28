@@ -20,7 +20,6 @@ import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.Animation;
-import android.widget.Button;
 import android.widget.TextView;
 
 import java.io.ByteArrayOutputStream;
@@ -29,9 +28,12 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RestrictTo;
 import androidx.activity.OnBackPressedCallback;
+import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.appcompat.widget.Toolbar;
+import com.google.android.material.appbar.AppBarLayout;
+import com.google.android.material.appbar.MaterialToolbar;
 import androidx.core.content.ContextCompat;
+import com.google.android.material.button.MaterialButton;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -56,7 +58,7 @@ public class ScanCardFragment extends Fragment {
 
     private CameraPreviewLayout mCameraPreviewLayout;
 
-    private Button bManual;
+    private MaterialButton bManual;
 
     private ViewGroup mMainContent;
 
@@ -126,11 +128,19 @@ public class ScanCardFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
-        ViewCompat.setOnApplyWindowInsetsListener(view, (v, windowInsets) -> {
-            Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
-            v.setPadding(insets.left, insets.top, insets.right, insets.bottom);
+        AppBarLayout appBarLayout = view.findViewById(R.id.lens24_app_bar);
+        ViewCompat.setOnApplyWindowInsetsListener(appBarLayout, (v, windowInsets) -> {
+            Insets statusBars = windowInsets.getInsets(WindowInsetsCompat.Type.statusBars());
+            v.setPadding(v.getPaddingLeft(), statusBars.top, v.getPaddingRight(), v.getPaddingBottom());
             return windowInsets;
         });
+
+        ViewCompat.setOnApplyWindowInsetsListener(view, (v, windowInsets) -> {
+            Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
+            v.setPadding(insets.left, 0, insets.right, insets.bottom);
+            return windowInsets;
+        });
+        ViewCompat.requestApplyInsets(view);
 
         requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(),
                 new OnBackPressedCallback(true) {
@@ -198,9 +208,8 @@ public class ScanCardFragment extends Fragment {
             @Override
             public void onTorchStatusChanged(boolean turnTorchOn) {
                 MenuItem menuItem = toolbarMenu != null ? toolbarMenu.findItem(R.id.flash) : null;
-                if (getContext() != null && menuItem != null) {
-                    new Handler(Looper.getMainLooper()).post(() ->
-                            menuItem.setIcon(ContextCompat.getDrawable(getContext(), turnTorchOn ? R.drawable.lens24_ic_flash_on : R.drawable.lens24_ic_flash_off)));
+                if (menuItem != null) {
+                    new Handler(Looper.getMainLooper()).post(() -> updateFlashMenuItem(menuItem, turnTorchOn));
                 }
             }
 
@@ -261,7 +270,7 @@ public class ScanCardFragment extends Fragment {
                 }
             }
         });
-        bManual.setTextColor(mRequest.getMainColor());
+        ScanCardUi.applyManualInputButtonStyle(bManual, mRequest.getMainColor());
         bManual.setVisibility(mRequest.getManualInputButtonLabel() == null ? View.GONE : View.VISIBLE);
         bManual.setText(mRequest.getManualInputButtonLabel());
         bManual.setEnabled(true);
@@ -276,14 +285,18 @@ public class ScanCardFragment extends Fragment {
     }
 
     private void initToolbar(View view) {
-        Toolbar mToolbar = view.findViewById(R.id.lens24_toolbar);
-        mToolbar.setTitle(mRequest.getTitle() == null ? "" : mRequest.getTitle());
+        MaterialToolbar mToolbar = view.findViewById(R.id.lens24_toolbar);
+        CharSequence title = mRequest.getTitle() == null ? "" : mRequest.getTitle();
+        mToolbar.setTitle(title);
         AppCompatActivity appCompatActivity = ((AppCompatActivity) getActivity());
         appCompatActivity.setSupportActionBar(mToolbar);
-        appCompatActivity.getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-        appCompatActivity.getSupportActionBar().setDisplayShowHomeEnabled(true);
+        ActionBar actionBar = appCompatActivity.getSupportActionBar();
+        if (actionBar != null) {
+            actionBar.setDisplayHomeAsUpEnabled(true);
+            actionBar.setHomeActionContentDescription(androidx.appcompat.R.string.abc_action_bar_up_description);
+        }
+        mToolbar.setNavigationContentDescription(androidx.appcompat.R.string.abc_action_bar_up_description);
 
-        mToolbar.setNavigationIcon(R.drawable.lens24_ic_close);
         mToolbar.setNavigationOnClickListener(v -> {
             if (mListener != null) {
                 mListener.onScanCardCanceled(ScanCardIntent.BACK_PRESSED);
@@ -304,7 +317,23 @@ public class ScanCardFragment extends Fragment {
     public void onCreateOptionsMenu(@NonNull Menu menu, @NonNull MenuInflater inflater) {
         inflater.inflate(R.menu.lens24_menu, menu);
         toolbarMenu = menu;
+        MenuItem flashItem = menu.findItem(R.id.flash);
+        if (flashItem != null) {
+            updateFlashMenuItem(flashItem, false);
+        }
         super.onCreateOptionsMenu(menu, inflater);
+    }
+
+    private void updateFlashMenuItem(@NonNull MenuItem menuItem, boolean torchOn) {
+        Context context = getContext();
+        if (context == null) {
+            return;
+        }
+        int actionLabelRes = torchOn ? R.string.lens24_flash_off : R.string.lens24_flash_on;
+        menuItem.setTitle(actionLabelRes);
+        menuItem.setContentDescription(context.getString(actionLabelRes));
+        menuItem.setIcon(ScanCardUi.tintToolbarIcon(context, ContextCompat.getDrawable(
+                context, torchOn ? R.drawable.lens24_ic_flash_on : R.drawable.lens24_ic_flash_off)));
     }
 
     private void showMainContent() {

@@ -56,6 +56,7 @@ android {
 dependencies {
     implementation "androidx.constraintlayout:constraintlayout:$rootProject.ext.constraintlayoutVersion"
     implementation "androidx.appcompat:appcompat:$rootProject.ext.appCompatVersion"
+    implementation "com.google.android.material:material:$rootProject.ext.materialVersion"
 
     def camerax = rootProject.ext.has("cameraXVersion") ? rootProject.ext.cameraXVersion : "1.4.2"
     implementation "androidx.camera:camera-core:$camerax"

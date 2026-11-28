@@ -11,7 +11,7 @@ import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
+import com.google.android.material.button.MaterialButton;
 
 import java.lang.ref.WeakReference;
 import java.util.concurrent.ExecutorService;
@@ -46,7 +46,7 @@ public final class InitLibraryFragment extends Fragment {
     private ProgressBarIndeterminate mProgressBar;
     private CameraPreviewLayout mCameraPreviewLayout;
     private ViewGroup mMainContent;
-    private Button bEnterManually;
+    private MaterialButton bEnterManually;
 
     private Future<?> mDeployFuture;
     private volatile boolean mDeployCancelled;
@@ -80,6 +80,7 @@ public final class InitLibraryFragment extends Fragment {
         mProgressBar = root.findViewById(R.id.lens24_progress_bar);
         mCameraPreviewLayout = root.findViewById(R.id.card_recognition_view);
         bEnterManually = root.findViewById(R.id.lens24_bManual);
+        ScanCardUi.applyManualInputButtonStyle(bEnterManually, mScanCardRequest.getMainColor());
 
         mProgressBar.setColor(mScanCardRequest.getMainColor());
 

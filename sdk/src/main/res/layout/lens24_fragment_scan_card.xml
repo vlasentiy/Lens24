@@ -16,32 +16,33 @@
         tools:visibility="visible">
 
         <include
-                android:id="@+id/lens24_include"
-                layout="@layout/lens24_include_card_detection_layout"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                app:layout_constraintBottom_toBottomOf="parent"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toTopOf="parent"
-                />
-
-        <androidx.appcompat.widget.Toolbar
-            android:id="@+id/lens24_toolbar"
-            android:layout_width="match_parent"
+            android:id="@+id/lens24_include"
+            layout="@layout/lens24_include_card_detection_layout"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="@drawable/lens24_toolbar_gradient"
-            app:contentInsetLeft="16dp"
-            app:contentInsetStart="16dp"
-            app:contentInsetStartWithNavigation="0dp"
+            app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            app:navigationContentDescription="@android:string/cancel"
-            app:subtitleTextAppearance="@style/lens24_ScannerToolbarTitleStyle"
-            app:titleMarginStart="8dp"
-            app:titleTextAppearance="@style/lens24_ScannerToolbarTitleStyle"
-            tools:title="@string/lens24_title" />
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <com.google.android.material.appbar.AppBarLayout
+            android:id="@+id/lens24_app_bar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent">
+
+            <com.google.android.material.appbar.MaterialToolbar
+                android:id="@+id/lens24_toolbar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="?attr/actionBarSize"
+                app:layout_scrollFlags="noScroll"
+                app:navigationIcon="@drawable/abc_ic_ab_back_material"
+                tools:title="@string/lens24_title" />
+
+        </com.google.android.material.appbar.AppBarLayout>
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 
@@ -53,36 +54,16 @@
         android:visibility="gone"
         tools:visibility="visible" />
 
-    <View
-        android:id="@+id/lens24_view"
-        android:layout_width="wrap_content"
-        android:layout_height="56dp"
-        android:layout_gravity="bottom|center"
-        android:background="@drawable/lens24_toolbar_gradient"
-        android:rotation="180"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent" />
-
-    <Button
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/lens24_bManual"
         android:layout_width="match_parent"
-        android:layout_height="40dp"
+        android:layout_height="wrap_content"
         android:layout_gravity="bottom|center"
-        android:layout_marginStart="16dp"
-        android:layout_marginLeft="16dp"
-        android:layout_marginEnd="16dp"
-        android:layout_marginRight="16dp"
-        android:layout_marginBottom="16dp"
-        android:background="@drawable/lens24_ripple_background"
+        android:layout_marginStart="@dimen/lens24_screen_horizontal_margin"
+        android:layout_marginEnd="@dimen/lens24_screen_horizontal_margin"
+        android:layout_marginBottom="@dimen/lens24_screen_horizontal_margin"
         android:enabled="false"
-        android:textAllCaps="false"
-        android:textColor="@color/lens24_accent_color"
-        android:textSize="16sp"
         android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toStartOf="@+id/lens24_main_content"
-        app:layout_constraintStart_toEndOf="@+id/lens24_main_content"
         tools:ignore="TouchTargetSizeCheck"
         tools:text="@string/lens24_button_enter_card_number"
         tools:visibility="visible" />

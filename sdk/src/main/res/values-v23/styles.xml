@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <style name="lens24_Theme.Base" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/lens24_primary_color</item>
+        <item name="colorOnPrimary">@color/lens24_on_primary</item>
+        <item name="colorSecondary">@color/lens24_accent_color</item>
+        <item name="colorOnSecondary">@color/lens24_on_primary</item>
+        <item name="colorTertiary">@color/lens24_accent_color</item>
+        <item name="colorOnTertiary">@color/lens24_on_primary</item>
+        <item name="android:colorBackground">@color/lens24_default_window_background</item>
+        <item name="colorSurface">@color/lens24_default_window_background</item>
+        <item name="colorOnSurface">@color/lens24_on_surface</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">false</item>
+        <item name="android:windowBackground">@color/lens24_default_window_background</item>
+        <item name="appBarLayoutStyle">@style/lens24_Widget.AppBarLayout</item>
+        <item name="toolbarStyle">@style/lens24_Widget.Toolbar</item>
+        <item name="actionBarTheme">@style/lens24_ThemeOverlay.Toolbar</item>
+        <item name="materialButtonStyle">@style/lens24_Widget.Button.ManualInput</item>
+    </style>
+</resources>
