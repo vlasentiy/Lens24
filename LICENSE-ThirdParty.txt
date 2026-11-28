@@ -1,10 +1,5 @@
-This document contains the list of Third Party Software included with 
-Lens24 library, along with the license information.
-
-Project: PayCards_Android
-URL: https://pay.cards/pages/sdk.html
-License: MIT License
-Reference: https://github.com/faceterteam/PayCards_Android#license
+This document lists third-party software included in the Lens24 Android SDK
+(native sources and in-tree dependencies), with license references.
 
 Project: Caffe
 URL: http://caffe.berkeleyvision.org/
@@ -13,49 +8,56 @@ License: BSD 2-Clause License
 Reference: https://github.com/BVLC/caffe/blob/master/LICENSE
 
 Project: Eigen
-URL: http://eigen.tuxfamily.org
-License: MPL2, LGPL3+.
-Reference: http://eigen.tuxfamily.org/index.php?title=Main_Page#License
+URL: https://eigen.tuxfamily.org
+License: MPL2, LGPL3+
+Reference: https://eigen.tuxfamily.org/index.php?title=Main_Page#License
 
 Project: libyuv
-URL: http://www.mozilla.com/en-US/firefox/central/
-Developers: Google Inc.
+URL: https://chromium.googlesource.com/libyuv/libyuv/
+Developers: The LibYuv Project Authors
 License: BSD
-Reference: https://chromium.googlesource.com/libyuv/libyuv/+/master/LICENSE
+Reference: https://chromium.googlesource.com/libyuv/libyuv/+/refs/heads/main/LICENSE
 
 Project: OpenCV (Open Source Computer Vision Library)
-URL: http://opencv.org/
-License: BSD
-Reference: http://opencv.org/license.html
+URL: https://opencv.org/
+License: BSD 3-Clause
+Reference: https://opencv.org/license/
 
-Project: Protobuf library
-URL: https://developers.google.com/protocol-buffers/
+Project: Protocol Buffers (protobuf)
+URL: https://github.com/protocolbuffers/protobuf
 Developers: Google Inc.
-License: BSD
-Reference: https://github.com/google/protobuf/blob/master/LICENSE
+License: BSD 3-Clause
+Reference: https://github.com/protocolbuffers/protobuf/blob/main/LICENSE
 
-Project: Android Support Libraries
-Developers: The Android Open Source Project
-Reference: http://www.apache.org/licenses/LICENSE-2.0
-
-Project: Grafika test app
-URL: https://github.com/google/grafika
-Developers: Google Inc.
-License: The Apache Software License, Version 2.0
-Reference: https://github.com/google/grafika/blob/master/LICENSE
-
-Project: FPSCounter.java
-Developers: JogAmp Community
-License: BSD 2-Clause License
-
-Project: ARM_NEON_2_x86_SSE
+Project: ARM_NEON_2_x86_SSE (armneon2x86sse)
 URL: https://github.com/intel/ARM_NEON_2_x86_SSE
 Developers: Intel Corporation
-License: BSD
+License: BSD (see in-tree LICENSE)
 Reference: https://github.com/intel/ARM_NEON_2_x86_SSE/blob/master/LICENSE
 
-Project: Lottie
-URL: http://airbnb.io/lottie
-Developers: Airbnb
+Project: FpsCounter.java
+Developers: JogAmp Community
+License: BSD 2-Clause License
+Reference: sdk/src/main/java/lens24/camera/FpsCounter.java (header)
+
+Project: OpenGL ES utilities (lens24.camera.gles)
+URL: https://github.com/google/grafika
+Developers: Google Inc.
+License: Apache License 2.0
+Reference: sdk/src/main/java/lens24/camera/gles/ (file headers)
+
+Project: AndroidX libraries
+Developers: The Android Open Source Project
+License: Apache License 2.0
+Reference: https://www.apache.org/licenses/LICENSE-2.0
+
+---
+
+Project: PayCards_Android
+URL: https://pay.cards/pages/sdk.html
+Copyright: PayCards_Android authors (see upstream repository)
 License: MIT License
-Reference: https://github.com/airbnb/lottie/blob/master/LICENSE
+Reference: https://github.com/faceterteam/PayCards_Android#license
+Note: Lens24 is derived from the PayCards_Android project. The MIT license and
+copyright notice from PayCards_Android apply to the portions of this codebase
+derived from that project.
