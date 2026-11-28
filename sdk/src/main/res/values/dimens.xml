@@ -4,4 +4,6 @@
     <dimen name="lens24_toolbar_icon_size">20dp</dimen>
     <dimen name="lens24_hint_text_size">16sp</dimen>
     <dimen name="lens24_screen_horizontal_margin">16dp</dimen>
+    <dimen name="lens24_manual_input_button_corner_radius">12dp</dimen>
+    <dimen name="lens24_manual_input_button_stroke_width">1dp</dimen>
 </resources>

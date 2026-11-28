@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="colorPrimary">#8DD99A</color>
-    <color name="colorOnPrimary">#003915</color>
-    <color name="colorPrimaryContainer">#00531F</color>
-    <color name="colorOnPrimaryContainer">#A8F5B4</color>
+    <color name="lens24_color_main">#3DDC84</color>
+    <color name="lens24_color_main_dark">#238B50</color>
+    <color name="lens24_color_main_light">#C8F8D8</color>
+    <color name="lens24_primary_color">@color/lens24_color_main</color>
+    <color name="lens24_accent_color">@color/lens24_color_main_light</color>
+
+    <color name="colorPrimary">@color/lens24_color_main</color>
+    <color name="colorOnPrimary">#0A3019</color>
+    <color name="colorPrimaryContainer">@color/lens24_color_main_dark</color>
+    <color name="colorOnPrimaryContainer">@color/lens24_color_main_light</color>
     <color name="colorSecondary">#B6CCBB</color>
     <color name="colorOnSecondary">#223528</color>
     <color name="colorSecondaryContainer">#384B3E</color>
@@ -24,6 +30,4 @@
     <color name="colorOutlineVariant">#414941</color>
     <color name="colorSurfaceContainerLow">#161C17</color>
     <color name="colorSurfaceContainerHigh">#212721</color>
-    <color name="lens24_primary_color">#8DD99A</color>
-    <color name="lens24_primary_color2">#3DDC84</color>
 </resources>

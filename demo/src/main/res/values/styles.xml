@@ -68,8 +68,7 @@
         <item name="iconPadding">12dp</item>
     </style>
 
-    <!-- Matches lens24_fragment_scan_card manual-input button (size / default M3 tonal). -->
-    <style name="Demo.Widget.Button.BottomAction" parent="lens24_Widget.Button.ManualInput">
+    <style name="Demo.Widget.Button.BottomAction" parent="Demo.Widget.Button">
         <item name="iconGravity">textStart</item>
         <item name="iconPadding">12dp</item>
     </style>

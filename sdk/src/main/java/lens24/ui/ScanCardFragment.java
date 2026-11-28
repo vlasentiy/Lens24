@@ -129,7 +129,7 @@ public class ScanCardFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
-        Lens24EdgeToEdge.applyScanCardWindowInsets(view);
+        Lens24EdgeToEdge.applyScanCardWindowInsets((ViewGroup) view);
 
         requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(),
                 new OnBackPressedCallback(true) {
@@ -281,7 +281,7 @@ public class ScanCardFragment extends Fragment {
                 }
             }
         });
-        ScanCardUi.applyManualInputButtonStyle(bManual, mRequest.getMainColor());
+        ScanCardUi.applyScanManualInputButtonStyle(bManual, mRequest.getMainColor());
         bManual.setVisibility(mRequest.getManualInputButtonLabel() == null ? View.GONE : View.VISIBLE);
         bManual.setText(mRequest.getManualInputButtonLabel());
         bManual.setEnabled(true);

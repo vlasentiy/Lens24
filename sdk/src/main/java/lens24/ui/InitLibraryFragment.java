@@ -95,8 +95,7 @@ public final class InitLibraryFragment extends Fragment {
         mProgressBar = root.findViewById(R.id.lens24_progress_bar);
         mCameraPreviewLayout = root.findViewById(R.id.card_recognition_view);
         bEnterManually = root.findViewById(R.id.lens24_bManual);
-        ScanCardUi.applyManualInputButtonStyle(bEnterManually, mScanCardRequest.getMainColor());
-
+        ScanCardUi.applyScanManualInputButtonStyle(bEnterManually, mScanCardRequest.getMainColor());
         mProgressBar.setColor(mScanCardRequest.getMainColor());
 
         bEnterManually.setOnClickListener(v -> {
@@ -123,7 +122,7 @@ public final class InitLibraryFragment extends Fragment {
             subscribeToInitCore(requireContext());
         }
 
-        Lens24EdgeToEdge.applyScanCardWindowInsets(view);
+        Lens24EdgeToEdge.applyScanCardWindowInsets((ViewGroup) view);
 
         requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(),
                 new OnBackPressedCallback(true) {

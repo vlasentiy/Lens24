@@ -12,6 +12,7 @@
         <item name="colorSurface">@color/lens24_default_window_background</item>
         <item name="colorOnSurface">@color/lens24_on_surface</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarDividerColor" tools:targetApi="p">@android:color/transparent</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">false</item>
@@ -19,10 +20,17 @@
         <item name="appBarLayoutStyle">@style/lens24_Widget.AppBarLayout</item>
         <item name="toolbarStyle">@style/lens24_Widget.Toolbar</item>
         <item name="actionBarTheme">@style/lens24_ThemeOverlay.Toolbar</item>
-        <item name="materialButtonStyle">@style/lens24_Widget.Button.ManualInput</item>
     </style>
 
-    <style name="lens24_Theme.TransparentStatusBar" parent="lens24_Theme.Base" />
+    <style name="lens24_Theme.TransparentStatusBar" parent="lens24_Theme.Base">
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:windowTranslucentStatus">false</item>
+        <item name="android:enforceStatusBarContrast" tools:targetApi="q">false</item>
+        <item name="android:enforceNavigationBarContrast" tools:targetApi="q">false</item>
+    </style>
 
     <style name="lens24_Theme" parent="lens24_Theme.TransparentStatusBar" />
 
@@ -52,8 +60,12 @@
         <item name="android:textSize">@dimen/lens24_hint_text_size</item>
     </style>
 
-    <style name="lens24_Widget.Button.ManualInput" parent="Widget.Material3.Button.TonalButton">
+    <!-- Scan UI only ({@code lens24_fragment_scan_card} manual-input). Not a theme default. -->
+    <style name="lens24_Widget.Button.ScanManualInput" parent="Widget.Material3.Button.OutlinedButton">
         <item name="android:textAllCaps">false</item>
+        <item name="cornerRadius">@dimen/lens24_manual_input_button_corner_radius</item>
+        <item name="strokeWidth">@dimen/lens24_manual_input_button_stroke_width</item>
+        <item name="backgroundTint">@color/lens24_default_window_background</item>
     </style>
 
 </resources>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="lens24_primary_color">#8DC641</color>
-    <color name="lens24_accent_color">#8DC641</color>
+    <color name="lens24_primary_color">#3DDC84</color>
+    <color name="lens24_accent_color">#C8F8D8</color>
     <color name="lens24_on_primary">#FFFFFF</color>
     <color name="lens24_on_surface">#FFFFFF</color>
     <color name="lens24_default_window_background">#000000</color>
