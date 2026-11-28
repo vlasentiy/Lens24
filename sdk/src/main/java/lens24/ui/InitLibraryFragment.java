@@ -95,7 +95,7 @@ public final class InitLibraryFragment extends Fragment {
         mProgressBar = root.findViewById(R.id.lens24_progress_bar);
         mCameraPreviewLayout = root.findViewById(R.id.card_recognition_view);
         bEnterManually = root.findViewById(R.id.lens24_bManual);
-        ScanCardUi.applyScanManualInputButtonStyle(bEnterManually, mScanCardRequest.getMainColor());
+        ScanCardUi.applyScanManualInputButtonStyle(bEnterManually);
         mProgressBar.setColor(mScanCardRequest.getMainColor());
 
         bEnterManually.setOnClickListener(v -> {

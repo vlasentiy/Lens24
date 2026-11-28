@@ -281,7 +281,7 @@ public class ScanCardFragment extends Fragment {
                 }
             }
         });
-        ScanCardUi.applyScanManualInputButtonStyle(bManual, mRequest.getMainColor());
+        ScanCardUi.applyScanManualInputButtonStyle(bManual);
         bManual.setVisibility(mRequest.getManualInputButtonLabel() == null ? View.GONE : View.VISIBLE);
         bManual.setText(mRequest.getManualInputButtonLabel());
         bManual.setEnabled(true);
