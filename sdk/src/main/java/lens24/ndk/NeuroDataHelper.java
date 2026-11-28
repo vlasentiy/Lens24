@@ -49,10 +49,14 @@ final class NeuroDataHelper {
         }
     }
 
+    private static boolean alwaysRefreshFromAssets(String assetsPath) {
+        return assetsPath.endsWith("/NameRecognition/names.txt");
+    }
+
     private void copyAssetToCacheDir(final String assetsPath) throws IOException {
         File f = getDstPath(assetsPath);
 
-        if (f.exists() && f.length() > 0) {
+        if (f.exists() && f.length() > 0 && !alwaysRefreshFromAssets(assetsPath)) {
             return;
         }
 

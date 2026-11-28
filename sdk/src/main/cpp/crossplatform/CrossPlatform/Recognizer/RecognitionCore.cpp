@@ -383,11 +383,15 @@ void CRecognitionCore::Recognize()
         
         // date
         if (_mode & Lens24RecognizerModeDate &&
-            !(recognitionResult->GetRecognitionStatus() & RecognitionStatusDate) &&
-            dateRecognitionAttemptsCount < kDateRecognitionAttempts) {
-            if (!RecognizeDate()) {
-                FinishRecognition();
-                return;
+            !(recognitionResult->GetRecognitionStatus() & RecognitionStatusDate)) {
+            if (dateRecognitionAttemptsCount < kDateRecognitionAttempts) {
+                if (!RecognizeDate()) {
+                    FinishRecognition();
+                    return;
+                }
+            } else {
+                // Max attempts without a date — mark phase done (parity with iOS).
+                recognitionResult->SetRecognitionStatus(RecognitionStatusDate);
             }
         }
         
@@ -405,7 +409,10 @@ void CRecognitionCore::Recognize()
         // name
         if (_mode & Lens24RecognizerModeName &&
             !(recognitionResult->GetRecognitionStatus() & RecognitionStatusName)) {
-            RecognizeName();
+            if (!RecognizeName()) {
+                // Holder name is best-effort; do not retry name every frame once phase ran.
+                recognitionResult->SetRecognitionStatus(RecognitionStatusName);
+            }
         }
         
         _delegate->RecognitionDidFinish(recognitionResult, Lens24RecognizerModeName);

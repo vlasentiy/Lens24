@@ -15,6 +15,6 @@ public class Constants {
 
     public static final String MODEL_DIR = "data/model";
 
-    public static final int NEURO_DATA_VERSION = 9;
+    public static final int NEURO_DATA_VERSION = 10;
 
 }
