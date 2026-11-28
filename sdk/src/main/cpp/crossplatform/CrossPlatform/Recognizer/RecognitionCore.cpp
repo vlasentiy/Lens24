@@ -58,6 +58,22 @@ CRecognitionCore::~CRecognitionCore()
     _currentFrame.release();
 }
 
+void CRecognitionCore::ClearBusy()
+{
+    std::unique_lock<std::mutex> lock(_isBusyMutex);
+    _isBusy = false;
+    _isBusyVar.notify_all();
+}
+
+void CRecognitionCore::WaitUntilNotBusy(std::chrono::milliseconds timeout)
+{
+    std::unique_lock<std::mutex> lock(_isBusyMutex);
+    if (!_isBusyVar.wait_for(lock, timeout, [this] { return !_isBusy; })) {
+        _isBusy = false;
+        _isBusyVar.notify_all();
+    }
+}
+
 void CRecognitionCore::Shutdown()
 {
     _shuttingDown.store(true);
@@ -135,10 +151,8 @@ cv::Rect CRecognitionCore::CalcWorkingArea(cv::Size frameSize, int captureAreaWi
 void CRecognitionCore::SetIdle(bool isIdle)
 {
     if (!isIdle) {
+        WaitUntilNotBusy(std::chrono::seconds(3));
         if(auto recognitionResult = _recognitionResult.lock()) {
-            std::unique_lock<std::mutex> lock(_isBusyMutex);
-            while (_isBusy)
-                _isBusyVar.wait(lock);
             recognitionResult->Reset();
         }
     }
@@ -153,10 +167,8 @@ bool CRecognitionCore::IsIdle() const
 
 void CRecognitionCore::ResetResult()
 {
+    WaitUntilNotBusy(std::chrono::seconds(3));
     if(auto recognitionResult = _recognitionResult.lock()) {
-        std::unique_lock<std::mutex> lock(_isBusyMutex);
-        while (_isBusy)
-            _isBusyVar.wait(lock);
         recognitionResult->Reset();
     }
 }
@@ -346,23 +358,24 @@ void CRecognitionCore::FinishRecognition()
 {
     if(auto frameStorage = _frameStorage.lock()) {
         frameStorage->PopFrame();
-        std::unique_lock<std::mutex> lock(_isBusyMutex);
-        _isBusy = false;
-        _isBusyVar.notify_one();
     }
+    ClearBusy();
 }
 
 void CRecognitionCore::ProcessFrameThreaded()
 {
-    if(auto frameStorage = _frameStorage.lock()) {
-        if(frameStorage->SetRawFrame(_currentFrame, _edges, _orientation)) {
-            Recognize();
+    try {
+        if(auto frameStorage = _frameStorage.lock()) {
+            if(frameStorage->SetRawFrame(_currentFrame, _edges, _orientation)) {
+                Recognize();
+            } else {
+                ClearBusy();
+            }
+        } else {
+            ClearBusy();
         }
-        else {
-            std::unique_lock<std::mutex> lock(_isBusyMutex);
-            _isBusy = false;
-            _isBusyVar.notify_one();
-        }
+    } catch (...) {
+        ClearBusy();
     }
 }
 
@@ -419,6 +432,8 @@ void CRecognitionCore::Recognize()
         FinishRecognition();
         dateRecognitionAttemptsCount = 0;
         SetTorchStatus(false);
+    } else {
+        ClearBusy();
     }
 }
 

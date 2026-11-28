@@ -16,6 +16,8 @@ import lens24.ndk.*;
 import lens24.utils.Constants;
 
 import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static lens24.ndk.RecognitionConstants.*;
 
@@ -54,6 +56,9 @@ public final class ScanManager {
     private final WindowRotationListener mWindowRotationListener;
 
     private final DisplayConfigurationImpl mDisplayConfiguration;
+
+    /** Set when {@link #onPause()} starts async render-thread teardown; cleared after join. */
+    private volatile @Nullable CountDownLatch mRenderThreadReleaseLatch;
 
     public interface Callbacks {
         void onCameraOpened(CameraCapabilities cameraCapabilities);
@@ -141,6 +146,7 @@ public final class ScanManager {
 
     public void onResume() {
         if (DBG) Log.d(TAG, "onResume()");
+        awaitRenderThreadReleased();
         mRenderThread = new RenderThread(mAppContext, mHandler, mCallbacks::onTorchStatusChanged);
         mRenderThread.setName("Camera thread");
         mRenderThread.start();
@@ -183,18 +189,41 @@ public final class ScanManager {
         mPreviewLayout.setOnWindowFocusChangedListener(null);
         mRecognitionCore.setStatusListener(null);
 
-        if (mRenderThread != null) {
-            RenderThread.RenderHandler rh = mRenderThread.getHandler();
-            rh.sendShutdown();
-            try {
-                mRenderThread.join();
-            } catch (InterruptedException ie) {
-                // not expected
-                if (mCallbacks != null) mCallbacks.onOpenCameraError(ie);
-            }
-            mRenderThread = null;
+        final RenderThread renderThread = mRenderThread;
+        mRenderThread = null;
+        if (renderThread != null) {
+            final CountDownLatch latch = new CountDownLatch(1);
+            mRenderThreadReleaseLatch = latch;
+            renderThread.getHandler().sendShutdown();
+            Thread joinThread = new Thread(() -> {
+                try {
+                    renderThread.join(8000);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                } finally {
+                    latch.countDown();
+                }
+            }, "lens24-render-join");
+            joinThread.setDaemon(true);
+            joinThread.start();
         }
         mWindowRotationListener.unregister();
+    }
+
+    private void awaitRenderThreadReleased() {
+        CountDownLatch latch = mRenderThreadReleaseLatch;
+        if (latch == null) {
+            return;
+        }
+        try {
+            latch.await(8, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } finally {
+            if (mRenderThreadReleaseLatch == latch) {
+                mRenderThreadReleaseLatch = null;
+            }
+        }
     }
 
     public void resumeScan() {

@@ -9,6 +9,7 @@
 
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <mutex>
 #include <thread>
@@ -90,6 +91,8 @@ private:
     bool RecognizeDate();
     bool RecognizeName();
     void FinishRecognition();
+    void ClearBusy();
+    void WaitUntilNotBusy(std::chrono::milliseconds timeout);
     void Shutdown();
 
 private:
