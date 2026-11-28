@@ -48,6 +48,7 @@ import lens24.intent.ScanCardIntent;
 import lens24.ndk.RecognitionModeBuilder;
 import lens24.ndk.RecognitionResult;
 import lens24.sdk.R;
+import lens24.utils.CardImageDefaults;
 import lens24.utils.CardUtils;
 import lens24.utils.Constants;
 import lens24.utils.IntentUtils;
@@ -161,6 +162,10 @@ public class ScanCardFragment extends Fragment {
 
             private byte[] mLastCardImage = null;
 
+            /** When grab-card is on, wait for the image (iOS Lens24 sync result mode). */
+            @Nullable
+            private Card mPendingCardAwaitingImage = null;
+
             @Override
             public void onCameraOpened(CameraCapabilities cameraCapabilities) {
                 isFlashSupported = cameraCapabilities.isFlashSupported;
@@ -186,14 +191,30 @@ public class ScanCardFragment extends Fragment {
 
                     Card card = new Card(result.getNumber(), result.getName(), date);
                     byte[] cardImage = mLastCardImage;
+                    if (cardImage == null && result.getCardImage() != null) {
+                        cardImage = compressCardImage(result.getCardImage());
+                    }
+                    if (mRequest.isGrabCardImageEnabled() && cardImage == null) {
+                        mPendingCardAwaitingImage = card;
+                        return;
+                    }
                     mLastCardImage = null;
+                    mPendingCardAwaitingImage = null;
                     finishWithResult(card, cardImage);
                 }
             }
 
             @Override
             public void onCardImageReceived(Bitmap cardImage) {
-                mLastCardImage = compressCardImage(cardImage);
+                byte[] jpeg = compressCardImage(cardImage);
+                if (mPendingCardAwaitingImage != null) {
+                    Card pending = mPendingCardAwaitingImage;
+                    mPendingCardAwaitingImage = null;
+                    mLastCardImage = null;
+                    finishWithResult(pending, jpeg);
+                } else {
+                    mLastCardImage = jpeg;
+                }
             }
 
             @Override
@@ -220,7 +241,10 @@ public class ScanCardFragment extends Fragment {
             private byte[] compressCardImage(Bitmap img) {
                 byte[] result;
                 ByteArrayOutputStream stream = new ByteArrayOutputStream();
-                if (img.compress(Bitmap.CompressFormat.JPEG, 80, stream)) {
+                if (img.compress(
+                        Bitmap.CompressFormat.JPEG,
+                        CardImageDefaults.JPEG_QUALITY_PERCENT,
+                        stream)) {
                     result = stream.toByteArray();
                 } else {
                     result = null;
