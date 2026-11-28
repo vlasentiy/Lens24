@@ -13,4 +13,7 @@
 
 /key
 /keys/
+
+# Local GPG / signing material (P14-006) — never commit
+my-public-key.asc
 /demo/release/
