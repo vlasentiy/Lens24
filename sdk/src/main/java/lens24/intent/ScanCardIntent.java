@@ -7,13 +7,16 @@ import android.content.Intent;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 
+import androidx.annotation.ColorInt;
 import androidx.annotation.ColorRes;
 import androidx.annotation.IntDef;
+import androidx.annotation.Nullable;
 import androidx.annotation.RestrictTo;
 import androidx.core.content.ContextCompat;
 import lens24.sdk.R;
 import lens24.ui.ScanCardActivity;
 import lens24.ui.ScanCardRequest;
+import lens24.utils.IntentUtils;
 
 import static lens24.ui.ScanCardRequest.DEFAULT_ENABLE_VIBRATION;
 import static lens24.ui.ScanCardRequest.DEFAULT_GRAB_CARD_IMAGE;
@@ -57,6 +60,17 @@ public final class ScanCardIntent {
     private ScanCardIntent() {
     }
 
+    /**
+     * Reads the scanned card from a scan result {@link Intent}, or null if missing.
+     */
+    @Nullable
+    public static Card getCard(@Nullable Intent data) {
+        if (data == null) {
+            return null;
+        }
+        return IntentUtils.getParcelableExtra(data, RESULT_CARD_DATA, Card.class);
+    }
+
     public final static class Builder {
 
         private final Context mContext;
@@ -76,6 +90,10 @@ public final class ScanCardIntent {
         private String mManualInputButton;
 
         private int mMainColor;
+
+        private boolean mMainColorArgbSet;
+
+        private int mMainColorArgb;
 
         private String mBottomHint;
 
@@ -161,6 +179,16 @@ public final class ScanCardIntent {
          */
         public Builder setMainColor(@ColorRes int mainColor) {
             mMainColor = mainColor;
+            mMainColorArgbSet = false;
+            return this;
+        }
+
+        /**
+         * Frame and accent color as a packed ARGB value (for example from Flutter {@code Color.value}).
+         */
+        public Builder setMainColorArgb(@ColorInt int argb) {
+            mMainColorArgbSet = true;
+            mMainColorArgb = argb;
             return this;
         }
 
@@ -184,6 +212,14 @@ public final class ScanCardIntent {
 
         public Intent build() {
             Intent intent = new Intent(mContext, ScanCardActivity.class);
+            final int mainColor;
+            if (mMainColorArgbSet) {
+                mainColor = mMainColorArgb;
+            } else {
+                mainColor = ContextCompat.getColor(
+                        mContext,
+                        mMainColor == 0 ? R.color.lens24_primary_color : mMainColor);
+            }
             ScanCardRequest request = new ScanCardRequest(
                     mEnableVibration,
                     mScanExpirationDate,
@@ -192,7 +228,7 @@ public final class ScanCardIntent {
                     mHint,
                     mTitle,
                     mManualInputButton,
-                    ContextCompat.getColor(mContext, mMainColor == 0 ? R.color.lens24_primary_color : mMainColor),
+                    mainColor,
                     mBottomHint,
                     mWatermarkEnabled
             );

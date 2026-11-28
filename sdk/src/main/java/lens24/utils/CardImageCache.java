@@ -1,11 +1,13 @@
 package lens24.utils;
 
 import androidx.annotation.Nullable;
+import androidx.annotation.RestrictTo;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 
+@RestrictTo(RestrictTo.Scope.LIBRARY)
 public final class CardImageCache {
 
     private static final String CACHE_DIR = "lens24";
