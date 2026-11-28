@@ -214,31 +214,25 @@
 
     </ScrollView>
 
-    <LinearLayout
+    <FrameLayout
         android:id="@+id/card_details_bottom_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="?attr/colorSurface"
-        android:orientation="vertical"
-        android:paddingStart="@dimen/activity_horizontal_margin"
-        android:paddingTop="@dimen/demo_bottom_bar_padding_vertical"
-        android:paddingEnd="@dimen/activity_horizontal_margin"
-        android:paddingBottom="@dimen/demo_bottom_bar_padding_vertical">
-
-        <com.google.android.material.divider.MaterialDivider
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="@dimen/demo_bottom_bar_padding_vertical" />
+        android:background="?attr/colorSurface">
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/scan_button"
-            style="@style/Demo.Widget.Button.Tonal"
+            style="@style/Demo.Widget.Button.BottomAction"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginStart="@dimen/lens24_screen_horizontal_margin"
+            android:layout_marginEnd="@dimen/lens24_screen_horizontal_margin"
+            android:layout_marginBottom="@dimen/lens24_screen_horizontal_margin"
             android:text="@string/scan"
             app:icon="@drawable/ic_scan_card"
             tools:ignore="TouchTargetSizeCheck" />
 
-    </LinearLayout>
+    </FrameLayout>
 
 </LinearLayout>

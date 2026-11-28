@@ -36,9 +36,6 @@ import com.google.android.material.appbar.AppBarLayout;
 import com.google.android.material.appbar.MaterialToolbar;
 import androidx.core.content.ContextCompat;
 import com.google.android.material.button.MaterialButton;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import lens24.camera.CameraCapabilities;
 import lens24.camera.ScanManager;
@@ -132,19 +129,7 @@ public class ScanCardFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
-        AppBarLayout appBarLayout = view.findViewById(R.id.lens24_app_bar);
-        ViewCompat.setOnApplyWindowInsetsListener(appBarLayout, (v, windowInsets) -> {
-            Insets statusBars = windowInsets.getInsets(WindowInsetsCompat.Type.statusBars());
-            v.setPadding(v.getPaddingLeft(), statusBars.top, v.getPaddingRight(), v.getPaddingBottom());
-            return windowInsets;
-        });
-
-        ViewCompat.setOnApplyWindowInsetsListener(view, (v, windowInsets) -> {
-            Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
-            v.setPadding(insets.left, 0, insets.right, insets.bottom);
-            return windowInsets;
-        });
-        ViewCompat.requestApplyInsets(view);
+        Lens24EdgeToEdge.applyScanCardWindowInsets(view);
 
         requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(),
                 new OnBackPressedCallback(true) {
@@ -153,7 +138,6 @@ public class ScanCardFragment extends Fragment {
                         if (mListener != null) {
                             mListener.onScanCardCanceled(ScanCardIntent.BACK_PRESSED);
                         }
-                        requireActivity().finish();
                     }
                 });
 

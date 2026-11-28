@@ -59,6 +59,7 @@ apply from: file("$projectDir/../gradle/license-assets.gradle")
 dependencies {
     implementation "androidx.constraintlayout:constraintlayout:$rootProject.ext.constraintlayoutVersion"
     implementation "androidx.appcompat:appcompat:$rootProject.ext.appCompatVersion"
+    implementation "androidx.activity:activity:1.10.1"
     implementation "com.google.android.material:material:$rootProject.ext.materialVersion"
 
     def camerax = rootProject.ext.has("cameraXVersion") ? rootProject.ext.cameraXVersion : "1.4.2"

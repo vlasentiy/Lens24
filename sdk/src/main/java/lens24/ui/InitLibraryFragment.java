@@ -18,9 +18,13 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
+import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RestrictTo;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import lens24.camera.RecognitionAvailabilityChecker;
 import lens24.camera.RecognitionCoreUtils;
@@ -41,7 +45,18 @@ public final class InitLibraryFragment extends Fragment {
 
     private InteractionListener mListener;
 
-    private static final int REQUEST_CAMERA_PERMISSION_CODE = 1;
+    private final ActivityResultLauncher<String> mRequestCameraPermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), isGranted -> {
+                if (!isAdded()) {
+                    return;
+                }
+                if (isGranted) {
+                    subscribeToInitCore(requireContext());
+                } else if (mListener != null) {
+                    mListener.onInitLibraryFailed(new RecognitionUnavailableException(
+                            RecognitionUnavailableException.ERROR_NO_CAMERA_PERMISSION));
+                }
+            });
 
     private ProgressBarIndeterminate mProgressBar;
     private CameraPreviewLayout mCameraPreviewLayout;
@@ -103,26 +118,36 @@ public final class InitLibraryFragment extends Fragment {
 
         RecognitionAvailabilityChecker.Result checkResult = RecognitionAvailabilityChecker.doCheck(requireContext());
         if (checkResult.isFailedOnCameraPermission()) {
-            if (savedInstanceState == null) {
-                requestPermissions(new String[]{Manifest.permission.CAMERA}, REQUEST_CAMERA_PERMISSION_CODE);
-            }
+            requestCameraPermissionIfNeeded();
         } else {
             subscribeToInitCore(requireContext());
         }
+
+        Lens24EdgeToEdge.applyScanCardWindowInsets(view);
+
+        requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(),
+                new OnBackPressedCallback(true) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        mDeployCancelled = true;
+                        if (mDeployFuture != null) {
+                            mDeployFuture.cancel(true);
+                            mDeployFuture = null;
+                        }
+                        if (mListener != null) {
+                            mListener.onScanCardCanceled(ScanCardIntent.BACK_PRESSED);
+                        }
+                    }
+                });
     }
 
-    @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQUEST_CAMERA_PERMISSION_CODE) {
-            if (grantResults.length > 0
-                    && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                subscribeToInitCore(requireContext());
-            } else {
-                if (mListener != null) mListener.onInitLibraryFailed(
-                        new RecognitionUnavailableException(RecognitionUnavailableException.ERROR_NO_CAMERA_PERMISSION));
-            }
+    private void requestCameraPermissionIfNeeded() {
+        if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.CAMERA)
+                == PackageManager.PERMISSION_GRANTED) {
+            subscribeToInitCore(requireContext());
+            return;
         }
+        mRequestCameraPermissionLauncher.launch(Manifest.permission.CAMERA);
     }
 
     private void showLoader(boolean enable) {
