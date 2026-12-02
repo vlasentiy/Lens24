@@ -5,18 +5,26 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
-import android.os.AsyncTask;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
+import com.google.android.material.button.MaterialButton;
 
 import java.lang.ref.WeakReference;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
+import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RestrictTo;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import lens24.camera.RecognitionAvailabilityChecker;
 import lens24.camera.RecognitionCoreUtils;
@@ -24,6 +32,7 @@ import lens24.camera.RecognitionUnavailableException;
 import lens24.camera.widget.CameraPreviewLayout;
 import lens24.intent.ScanCardIntent;
 import lens24.ndk.RecognitionCore;
+import lens24.ndk.RecognitionModeBuilder;
 import lens24.sdk.R;
 import lens24.ui.views.ProgressBarIndeterminate;
 
@@ -32,16 +41,30 @@ public final class InitLibraryFragment extends Fragment {
 
     public static final String TAG = "InitLibraryFragment";
 
+    private static final ExecutorService DEPLOY_EXECUTOR = Executors.newSingleThreadExecutor();
+
     private InteractionListener mListener;
 
-    private static final int REQUEST_CAMERA_PERMISSION_CODE = 1;
+    private final ActivityResultLauncher<String> mRequestCameraPermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), isGranted -> {
+                if (!isAdded()) {
+                    return;
+                }
+                if (isGranted) {
+                    subscribeToInitCore(requireContext());
+                } else if (mListener != null) {
+                    mListener.onInitLibraryFailed(new RecognitionUnavailableException(
+                            RecognitionUnavailableException.ERROR_NO_CAMERA_PERMISSION));
+                }
+            });
 
     private ProgressBarIndeterminate mProgressBar;
     private CameraPreviewLayout mCameraPreviewLayout;
     private ViewGroup mMainContent;
-    private Button bEnterManually;
+    private MaterialButton bEnterManually;
 
-    private DeployCoreTask mDeployCoreTask;
+    private Future<?> mDeployFuture;
+    private volatile boolean mDeployCancelled;
 
     private ScanCardRequest mScanCardRequest;
 
@@ -59,7 +82,7 @@ public final class InitLibraryFragment extends Fragment {
         try {
             mListener = (InteractionListener) getActivity();
         } catch (ClassCastException ex) {
-            throw new RuntimeException("Parent must implement " + ScanCardFragment.InteractionListener.class.getSimpleName());
+            throw new RuntimeException("Parent must implement " + InteractionListener.class.getSimpleName());
         }
     }
 
@@ -72,7 +95,7 @@ public final class InitLibraryFragment extends Fragment {
         mProgressBar = root.findViewById(R.id.lens24_progress_bar);
         mCameraPreviewLayout = root.findViewById(R.id.card_recognition_view);
         bEnterManually = root.findViewById(R.id.lens24_bManual);
-
+        ScanCardUi.applyScanManualInputButtonStyle(bEnterManually);
         mProgressBar.setColor(mScanCardRequest.getMainColor());
 
         bEnterManually.setOnClickListener(v -> {
@@ -91,33 +114,39 @@ public final class InitLibraryFragment extends Fragment {
         mCameraPreviewLayout.getSurfaceView().setVisibility(View.GONE);
         mCameraPreviewLayout.setBackgroundColor(Color.BLACK);
         mCameraPreviewLayout.setMainColor(mScanCardRequest.getMainColor());
-    }
 
-    @Override
-    public void onActivityCreated(Bundle savedInstanceState) {
-        super.onActivityCreated(savedInstanceState);
-        RecognitionAvailabilityChecker.Result checkResult = RecognitionAvailabilityChecker.doCheck(getContext());
+        RecognitionAvailabilityChecker.Result checkResult = RecognitionAvailabilityChecker.doCheck(requireContext());
         if (checkResult.isFailedOnCameraPermission()) {
-            if (savedInstanceState == null) {
-                requestPermissions(new String[]{Manifest.permission.CAMERA}, REQUEST_CAMERA_PERMISSION_CODE);
-            }
+            requestCameraPermissionIfNeeded();
         } else {
-            subscribeToInitCore(getActivity());
+            subscribeToInitCore(requireContext());
         }
+
+        Lens24EdgeToEdge.applyScanCardWindowInsets((ViewGroup) view);
+
+        requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(),
+                new OnBackPressedCallback(true) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        mDeployCancelled = true;
+                        if (mDeployFuture != null) {
+                            mDeployFuture.cancel(true);
+                            mDeployFuture = null;
+                        }
+                        if (mListener != null) {
+                            mListener.onScanCardCanceled(ScanCardIntent.BACK_PRESSED);
+                        }
+                    }
+                });
     }
 
-    @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQUEST_CAMERA_PERMISSION_CODE) {
-            if (grantResults.length > 0
-                    && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                subscribeToInitCore(getActivity());
-            } else {
-                if (mListener != null) mListener.onInitLibraryFailed(
-                        new RecognitionUnavailableException(RecognitionUnavailableException.ERROR_NO_CAMERA_PERMISSION));
-            }
+    private void requestCameraPermissionIfNeeded() {
+        if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.CAMERA)
+                == PackageManager.PERMISSION_GRANTED) {
+            subscribeToInitCore(requireContext());
+            return;
         }
+        mRequestCameraPermissionLauncher.launch(Manifest.permission.CAMERA);
     }
 
     private void showLoader(boolean enable) {
@@ -130,17 +159,64 @@ public final class InitLibraryFragment extends Fragment {
 
     private void subscribeToInitCore(Context context) {
         showLoader(true);
-        if (mDeployCoreTask != null) mDeployCoreTask.cancel(false);
-        mDeployCoreTask = new DeployCoreTask(this);
-        mDeployCoreTask.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR);
+        mDeployCancelled = false;
+        if (mDeployFuture != null) {
+            mDeployFuture.cancel(true);
+        }
+
+        final WeakReference<InitLibraryFragment> fragmentRef = new WeakReference<>(this);
+        @SuppressLint("StaticFieldLeak")
+        final Context appContext = context.getApplicationContext();
+        final int recognitionMode = RecognitionModeBuilder.fromScanCardRequest(mScanCardRequest);
+
+        mDeployFuture = DEPLOY_EXECUTOR.submit(() -> {
+            Throwable error = null;
+            if (!mDeployCancelled) {
+                try {
+                    RecognitionAvailabilityChecker.Result checkResult = RecognitionAvailabilityChecker.doCheck(appContext);
+                    if (checkResult.isFailed()) {
+                        throw new RecognitionUnavailableException();
+                    }
+                    RecognitionCoreUtils.deployRecognitionCoreSync(appContext, recognitionMode);
+                    if (!RecognitionCore.getInstance(appContext).isDeviceSupported()) {
+                        throw new RecognitionUnavailableException();
+                    }
+                } catch (RecognitionUnavailableException e) {
+                    error = e;
+                }
+            }
+
+            if (mDeployCancelled) {
+                return;
+            }
+
+            final Throwable deployError = error;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                InitLibraryFragment fragment = fragmentRef.get();
+                if (fragment == null
+                        || fragment.mDeployCancelled
+                        || fragment.mProgressBar == null
+                        || fragment.mListener == null) {
+                    return;
+                }
+
+                fragment.showLoader(false);
+                if (deployError == null) {
+                    fragment.mListener.onInitLibraryComplete();
+                } else {
+                    fragment.mListener.onInitLibraryFailed(deployError);
+                }
+            });
+        });
     }
 
     @Override
     public void onStop() {
         super.onStop();
-        if (mDeployCoreTask != null) {
-            mDeployCoreTask.cancel(false);
-            mDeployCoreTask = null;
+        mDeployCancelled = true;
+        if (mDeployFuture != null) {
+            mDeployFuture.cancel(true);
+            mDeployFuture = null;
         }
     }
 
@@ -162,51 +238,5 @@ public final class InitLibraryFragment extends Fragment {
         void onInitLibraryFailed(Throwable e);
 
         void onInitLibraryComplete();
-    }
-
-    private static class DeployCoreTask extends AsyncTask<Void, Void, Throwable> {
-
-        private final WeakReference<InitLibraryFragment> fragmentRef;
-
-        @SuppressLint("StaticFieldLeak")
-        private final Context appContext;
-
-        DeployCoreTask(InitLibraryFragment parent) {
-            this.fragmentRef = new WeakReference<>(parent);
-            this.appContext = parent.getContext().getApplicationContext();
-        }
-
-        @Override
-        protected Throwable doInBackground(Void... voids) {
-            try {
-                RecognitionAvailabilityChecker.Result checkResult = RecognitionAvailabilityChecker.doCheck(appContext);
-                if (checkResult.isFailed()) {
-                    throw new RecognitionUnavailableException();
-                }
-                RecognitionCoreUtils.deployRecognitionCoreSync(appContext);
-                if (!RecognitionCore.getInstance(appContext).isDeviceSupported()) {
-                    throw new RecognitionUnavailableException();
-                }
-                return null;
-            } catch (RecognitionUnavailableException e) {
-                return e;
-            }
-        }
-
-        @Override
-        protected void onPostExecute(@Nullable Throwable lastError) {
-            super.onPostExecute(lastError);
-            InitLibraryFragment fragment = fragmentRef.get();
-            if (fragment == null
-                    || fragment.mProgressBar == null
-                    || fragment.mListener == null) return;
-
-            fragment.showLoader(false);
-            if (lastError == null) {
-                fragment.mListener.onInitLibraryComplete();
-            } else {
-                fragment.mListener.onInitLibraryFailed(lastError);
-            }
-        }
     }
 }

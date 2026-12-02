@@ -1,23 +1,25 @@
 plugins {
-    id 'com.android.application' version '8.13.2' apply false
-    id 'com.android.library' version '8.13.2' apply false
-    id 'com.vanniktech.maven.publish' version '0.36.0' apply false
+    id 'com.android.application' version '9.1.1' apply false
+    id 'com.android.library' version '9.1.1' apply false
+    id 'com.vanniktech.maven.publish' version '0.37.0' apply false
 }
 
 tasks.register('clean', Delete) {
-    delete rootProject.buildDir
+    delete rootProject.layout.buildDirectory
 }
 
 ext {
     // Sdk and tools
-    minSdkVersion = 21
+    minSdkVersion = 24
     targetSdkVersion = 36
     compileSdkVersion = 36
 
     // App dependencies
-    appCompatVersion = '1.7.1'
-    materialVersion = '1.13.0'
-    constraintlayoutVersion = '2.2.1'
+    appCompatVersion = '1.8.0'
+    activityVersion = '1.13.0'
+    materialVersion = '1.14.0'
+    constraintlayoutVersion = '2.2.2'
     lottieVersion = '6.7.1'
-    adsVersion = '23.6.0'
+    adsVersion = '25.0.0'
+    cameraXVersion = '1.6.2'
 }

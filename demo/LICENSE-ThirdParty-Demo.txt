@@ -1,0 +1,22 @@
+Third-party software in the Lens24 demo application (in addition to the Lens24 SDK
+notices bundled under assets/licenses/).
+
+Project: Lottie for Android
+URL: https://github.com/airbnb/lottie-android
+Developers: Airbnb
+License: MIT License
+Reference: https://github.com/airbnb/lottie-android/blob/master/LICENSE
+
+Project: Google Mobile Ads SDK (Play services ads)
+URL: https://developers.google.com/admob/android
+Developers: Google LLC
+License: Google Terms of Service / SDK license (see AdMob documentation)
+Reference: https://developers.google.com/admob/android/sdk
+
+Project: AndroidX, Material Components, ConstraintLayout
+Developers: The Android Open Source Project
+License: Apache License 2.0
+Reference: https://www.apache.org/licenses/LICENSE-2.0
+
+Note: Release builds also include transitive open-source libraries from the above
+dependencies. Use Play Console licensing / OSS license tools for a full dependency list.

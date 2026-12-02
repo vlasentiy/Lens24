@@ -1,12 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="colorPrimary">#8DC641</color>
-    <color name="colorPrimaryDark">#4CAF50</color>
-    <color name="colorAccent">#8DC641</color>
-    <color name="lens24_primary_color_dark">#8DC641</color>
-    <color name="lens24_primary_color">#8DC641</color>
-    <color name="lens24_accent_color">#8DC641</color>
-    <color name="lens24_default_window_background">#000</color>
-    <color name="lens24_card_shadow_color">#a5080808</color>
-    <color name="lens24_arrow_back">#B3FFFFFF</color>
+    <!-- Demo brand palette (aligned with Lens24 SDK defaults) -->
+    <color name="lens24_color_main">#3DDC84</color>
+    <color name="lens24_color_main_dark">#238B50</color>
+    <color name="lens24_color_main_light">#C8F8D8</color>
+    <color name="lens24_primary_color">@color/lens24_color_main</color>
+    <color name="lens24_accent_color">@color/lens24_color_main_light</color>
+
+    <!-- Material 3, light theme -->
+    <color name="colorPrimary">@color/lens24_color_main_dark</color>
+    <color name="colorOnPrimary">#FFFFFF</color>
+    <color name="colorPrimaryContainer">@color/lens24_color_main_light</color>
+    <color name="colorOnPrimaryContainer">#0A3019</color>
+    <color name="colorSecondary">#3A5A44</color>
+    <color name="colorOnSecondary">#FFFFFF</color>
+    <color name="colorSecondaryContainer">#D4EDE0</color>
+    <color name="colorOnSecondaryContainer">#0F2418</color>
+    <color name="colorTertiary">#3B6470</color>
+    <color name="colorOnTertiary">#FFFFFF</color>
+    <color name="colorTertiaryContainer">#BEEAF7</color>
+    <color name="colorOnTertiaryContainer">#001F28</color>
+    <color name="colorError">#BA1A1A</color>
+    <color name="colorOnError">#FFFFFF</color>
+    <color name="colorErrorContainer">#FFDAD6</color>
+    <color name="colorOnErrorContainer">#410002</color>
+    <color name="colorSurface">#F7FBF8</color>
+    <color name="colorOnSurface">#181D18</color>
+    <color name="colorSurfaceVariant">#DCE8DF</color>
+    <color name="colorOnSurfaceVariant">#414941</color>
+    <color name="colorOutline">#717971</color>
+    <color name="colorOutlineVariant">#C0C9C0</color>
+    <color name="colorSurfaceContainerLow">#F0F6F2</color>
+    <color name="colorSurfaceContainerHigh">#E6ECE8</color>
 </resources>

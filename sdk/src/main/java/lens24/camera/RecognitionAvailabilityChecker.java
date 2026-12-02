@@ -42,7 +42,7 @@ public final class RecognitionAvailabilityChecker {
             return builder.build();
         }
 
-        builder.isCameraSupported(CameraUtils.isCameraSupportedBlocking());
+        builder.isCameraSupported(CameraUtils.isCameraSupportedBlocking(context));
 
         return builder.build();
     }

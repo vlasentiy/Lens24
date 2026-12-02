@@ -5,10 +5,8 @@ import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.hardware.*;
 import android.util.Log;
-import android.view.Display;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
-import android.view.WindowManager;
 import androidx.annotation.MainThread;
 import androidx.annotation.Nullable;
 import androidx.annotation.RestrictTo;
@@ -18,6 +16,8 @@ import lens24.ndk.*;
 import lens24.utils.Constants;
 
 import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static lens24.ndk.RecognitionConstants.*;
 
@@ -30,11 +30,14 @@ public final class ScanManager {
     private static final boolean DBG = Constants.DEBUG;
     private static final String TAG = "ScanManager";
 
-    private static SurfaceHolder sSurfaceHolder;
+    private SurfaceHolder mSurfaceHolder;
 
     private final @RecognitionConstants.RecognitionMode int mRecognitionMode;
 
     private final Context mAppContext;
+
+    /** Activity (or other visual) context for display metrics; not retained as Application. */
+    private final Context mDisplayContext;
 
     private final Callbacks mCallbacks;
 
@@ -54,8 +57,11 @@ public final class ScanManager {
 
     private final DisplayConfigurationImpl mDisplayConfiguration;
 
+    /** Set when {@link #onPause()} starts async render-thread teardown; cleared after join. */
+    private volatile @Nullable CountDownLatch mRenderThreadReleaseLatch;
+
     public interface Callbacks {
-        void onCameraOpened(Camera.Parameters cameraParameters);
+        void onCameraOpened(CameraCapabilities cameraCapabilities);
         void onOpenCameraError(Exception exception);
         void onRecognitionComplete(RecognitionResult result);
         void onCardImageReceived(Bitmap bitmap);
@@ -75,27 +81,23 @@ public final class ScanManager {
         if (recognitionMode == 0) recognitionMode = DEFAULT_RECOGNITION_MODE;
         mRecognitionMode = recognitionMode;
         mAppContext = context.getApplicationContext();
+        mDisplayContext = context;
         mCallbacks = callbacks;
         mPreviewLayout = previewLayout;
         mRecognitionCore = RecognitionCore.getInstance(mAppContext);
         mHandler = new ScanManagerHandler(this);
 
-        Display display = getDisplay();
         mDisplayConfiguration = new DisplayConfigurationImpl();
-        mDisplayConfiguration.setCameraParameters(CameraUtils.getBackCameraSensorOrientation());
-        mDisplayConfiguration.setDisplayParameters(display);
+        mDisplayConfiguration.setCameraParameters(CameraUtils.getBackCameraSensorOrientation(mAppContext));
+        mDisplayConfiguration.setDisplayParameters(mDisplayContext);
         mRecognitionCore.setDisplayConfiguration(mDisplayConfiguration);
 
         SurfaceHolder sh = getSurfaceView().getHolder();
         sh.addCallback(new SurfaceHolder.Callback() {
             @Override
             public void surfaceCreated(SurfaceHolder holder) {
-                if (DBG) Log.d(TAG, "SurfaceView  surfaceCreated holder=" + holder + " (static=" + sSurfaceHolder + ")");
-                if (sSurfaceHolder != null) {
-                    throw new RuntimeException("sSurfaceHolder is already set");
-                }
-
-                sSurfaceHolder = holder;
+                if (DBG) Log.d(TAG, "SurfaceView surfaceCreated holder=" + holder);
+                mSurfaceHolder = holder;
 
                 if (mRenderThread != null) {
                     // Normal case -- render thread is running, tell it about the new surface.
@@ -135,7 +137,7 @@ public final class ScanManager {
                     rh.sendSurfaceDestroyed();
                 }
                 if (DBG) Log.d(TAG, "SurfaceView surfaceDestroyed holder=" + holder);
-                sSurfaceHolder = null;
+                mSurfaceHolder = null;
             }
         });
 
@@ -144,36 +146,42 @@ public final class ScanManager {
 
     public void onResume() {
         if (DBG) Log.d(TAG, "onResume()");
+        awaitRenderThreadReleased();
         mRenderThread = new RenderThread(mAppContext, mHandler, mCallbacks::onTorchStatusChanged);
         mRenderThread.setName("Camera thread");
         mRenderThread.start();
         mRenderThread.waitUntilReady();
 
         RenderThread.RenderHandler rh = mRenderThread.getHandler();
-        if (sSurfaceHolder != null) {
+        if (mSurfaceHolder != null) {
             if (DBG) Log.d(TAG, "Sending previous surface");
-            rh.sendSurfaceAvailable(sSurfaceHolder, false);
+            rh.sendSurfaceAvailable(mSurfaceHolder, false);
         } else {
             if (DBG) Log.d(TAG, "No previous surface");
         }
 
-        mDisplayConfiguration.setCameraParameters(CameraUtils.getBackCameraSensorOrientation());
+        mDisplayConfiguration.setCameraParameters(CameraUtils.getBackCameraSensorOrientation(mAppContext));
         mRecognitionCore.setRecognitionMode(mRecognitionMode);
         mRecognitionCore.setStatusListener(mRecognitionStatusListener);
         mRecognitionCore.resetResult();
 
         RenderThread.RenderHandler handler = mRenderThread.getHandler();
-        handler.sendOrientationChanged(CameraUtils.getBackCameraDataRotation(getDisplay()));
+        handler.sendOrientationChanged(CameraUtils.getBackCameraDataRotation(mDisplayContext));
         handler.sendUnfreeze();
 
         mPreviewLayout.setOnWindowFocusChangedListener((view, hasWindowFocus) -> setRecognitionCoreIdle(!hasWindowFocus));
 
         startShakeDetector();
-        mWindowRotationListener.register(mAppContext, getDisplay(), () -> refreshDisplayOrientation());
+        mWindowRotationListener.register(mAppContext, DisplayHelper.getDisplay(mDisplayContext), () -> refreshDisplayOrientation());
         getCardDetectionStateView().setRecognitionResult(RecognitionResult.empty());
         setRecognitionCoreIdle(false);
     }
 
+    /**
+     * Stops the camera/render thread and releases EGL resources for this scan session.
+     * Does not tear down the native {@link RecognitionCore} singleton — it must survive
+     * so the next {@link #onResume()} can rescan without re-deploying models.
+     */
     public void onPause() {
         if (DBG) Log.d(TAG, "onPause()");
         setRecognitionCoreIdle(true);
@@ -181,18 +189,41 @@ public final class ScanManager {
         mPreviewLayout.setOnWindowFocusChangedListener(null);
         mRecognitionCore.setStatusListener(null);
 
-        if (mRenderThread != null) {
-            RenderThread.RenderHandler rh = mRenderThread.getHandler();
-            rh.sendShutdown();
-            try {
-                mRenderThread.join();
-            } catch (InterruptedException ie) {
-                // not expected
-                if (mCallbacks != null) mCallbacks.onOpenCameraError(ie);
-            }
-            mRenderThread = null;
+        final RenderThread renderThread = mRenderThread;
+        mRenderThread = null;
+        if (renderThread != null) {
+            final CountDownLatch latch = new CountDownLatch(1);
+            mRenderThreadReleaseLatch = latch;
+            renderThread.getHandler().sendShutdown();
+            Thread joinThread = new Thread(() -> {
+                try {
+                    renderThread.join(8000);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                } finally {
+                    latch.countDown();
+                }
+            }, "lens24-render-join");
+            joinThread.setDaemon(true);
+            joinThread.start();
         }
         mWindowRotationListener.unregister();
+    }
+
+    private void awaitRenderThreadReleased() {
+        CountDownLatch latch = mRenderThreadReleaseLatch;
+        if (latch == null) {
+            return;
+        }
+        try {
+            latch.await(8, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } finally {
+            if (mRenderThreadReleaseLatch == latch) {
+                mRenderThreadReleaseLatch = null;
+            }
+        }
     }
 
     public void resumeScan() {
@@ -213,10 +244,6 @@ public final class ScanManager {
         return mPreviewLayout.getDetectionStateOverlay();
     }
 
-    private Display getDisplay() {
-        return ((WindowManager)mAppContext.getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay();
-    }
-
     public void resetResult() {
         if (DBG) Log.d(TAG, "resetResult()");
         mRecognitionCore.resetResult();
@@ -230,11 +257,10 @@ public final class ScanManager {
 
     private void refreshDisplayOrientation() {
         if (DBG) Log.d(TAG, "refreshDisplayOrientation()");
-        final Display display = getDisplay();
-        mDisplayConfiguration.setDisplayParameters(display);
+        mDisplayConfiguration.setDisplayParameters(mDisplayContext);
         mRecognitionCore.setDisplayConfiguration(mDisplayConfiguration);
         if (mRenderThread != null) {
-            int rotation = CameraUtils.getBackCameraDataRotation(display);
+            int rotation = CameraUtils.getBackCameraDataRotation(mDisplayContext);
             mRenderThread.getHandler().sendOrientationChanged(rotation);
         }
     }
@@ -263,15 +289,14 @@ public final class ScanManager {
                 90, null);
 
         mPreviewLayout.setCameraParameters(previewSizeWidth, previewSizeHeight,
-                CameraUtils.getBackCameraDataRotation(getDisplay()),
+                CameraUtils.getBackCameraDataRotation(mDisplayContext),
                 cardCameraRect);
     }
 
     @MainThread
-    void onCameraOpened(Camera.Parameters parameters) {
-        Camera.Size previewSize = parameters.getPreviewSize();
-        setupCardDetectionCameraParameters(previewSize.width, previewSize.height);
-        if (mCallbacks != null) mCallbacks.onCameraOpened(parameters);
+    void onCameraOpened(CameraCapabilities capabilities) {
+        setupCardDetectionCameraParameters(capabilities.previewWidth, capabilities.previewHeight);
+        if (mCallbacks != null) mCallbacks.onCameraOpened(capabilities);
     }
 
     @MainThread
@@ -285,7 +310,9 @@ public final class ScanManager {
     void onRenderThreadError(Throwable e) {
         // XXX
         if (DBG) Log.d(TAG, "onRenderThreadError() called with: " +  "e = [" + e + "]");
-        if (mCallbacks != null) mCallbacks.onOpenCameraError((Exception) e);
+        if (mCallbacks != null) {
+            mCallbacks.onOpenCameraError(e instanceof Exception ? (Exception) e : new Exception(e));
+        }
         mRenderThread = null;
     }
 
@@ -376,7 +403,7 @@ public final class ScanManager {
         @Override
         public void onSensorChanged(final SensorEvent event) {
             final long curTime = System.currentTimeMillis();
-            // only allow one update every 100ms.
+            // only allow one update every 500ms.
             final long diffTime = (curTime - lastUpdate);
             if (500 < diffTime) {
                 lastUpdate = curTime;

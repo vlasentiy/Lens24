@@ -5,7 +5,8 @@
     <item
         android:id="@+id/flash"
         android:icon="@drawable/lens24_ic_flash_off"
+        app:iconTint="@color/lens24_on_primary"
         app:showAsAction="always"
-        android:contentDescription="@string/lens24_toggle_flash"
-        android:title="@string/lens24_toggle_flash" />
+        android:contentDescription="@string/lens24_flash_on"
+        android:title="@string/lens24_flash_on" />
 </menu>

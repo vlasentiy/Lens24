@@ -17,6 +17,8 @@ import lens24.ndk.RecognitionConstants.RecognitionMode;
 
 import java.io.IOException;
 
+import lens24.debug.Lens24FrameDump;
+
 final class RecognitionCoreNdk implements RecognitionCoreImpl {
 
     private static final int MESSAGE_RESULT_RECEIVED = 1;
@@ -26,9 +28,30 @@ final class RecognitionCoreNdk implements RecognitionCoreImpl {
     @SuppressLint("StaticFieldLeak")
     private static volatile RecognitionCoreNdk sInstance;
 
+    private static volatile boolean sNativeDestroyed;
+
     public static RecognitionCoreNdk getInstance(Context context) {
-        if (sInstance == null) sInstance = new RecognitionCoreNdk(context.getApplicationContext());
+        if (sInstance == null) {
+            synchronized (RecognitionCoreNdk.class) {
+                if (sInstance == null) {
+                    sNativeDestroyed = false;
+                    sInstance = new RecognitionCoreNdk(context.getApplicationContext());
+                }
+            }
+        }
         return sInstance;
+    }
+
+    /**
+     * Tears down the native recognition core. Must not be called on every scan pause —
+     * the singleton must survive between scan sessions in the same process.
+     * Use {@link lens24.Lens24#release()} from host apps when Lens24 is no longer needed.
+     */
+    static synchronized void shutdown() {
+        if (sNativeDestroyed) return;
+        sNativeDestroyed = true;
+        nativeDestroy();
+        sInstance = null;
     }
 
     static {
@@ -44,7 +67,7 @@ final class RecognitionCoreNdk implements RecognitionCoreImpl {
     private DisplayConfiguration mDisplayConfiguration = new DisplayConfigurationImpl();
 
     @Nullable
-    private RecognitionStatusListener mStatusListener;
+    private volatile RecognitionStatusListener mStatusListener;
 
     @Nullable
     private TorchStatusListenerHandler mTorchStatusListener;
@@ -52,12 +75,7 @@ final class RecognitionCoreNdk implements RecognitionCoreImpl {
     private RecognitionCoreNdk(Context appContext) {
         nativeInit();
         mAppContext = appContext.getApplicationContext();
-
-        try {
-            deploy();
-        } catch (IOException e) {
-            Log.e("CardRecognizerCore", "initialization failed", e);
-        }
+        Lens24FrameDump.setStorageContext(mAppContext);
 
         mMainThreadHandler = new Handler(Looper.getMainLooper(), msg -> {
             switch (msg.what) {
@@ -90,7 +108,7 @@ final class RecognitionCoreNdk implements RecognitionCoreImpl {
         }
 
         public TorchStatusListenerHandler(TorchStatusListener listener) {
-            super();
+            super(Looper.getMainLooper());
             mListener = listener;
         }
 
@@ -112,10 +130,12 @@ final class RecognitionCoreNdk implements RecognitionCoreImpl {
         }
     }
 
-    public void deploy() throws IOException {
+    public void deploy(@RecognitionMode int mode) throws IOException {
+        nativeSetRecognitionMode(mode);
+
         NeuroDataHelper dataHelper = new NeuroDataHelper(mAppContext);
         dataHelper.unpackAssets();
-        nativeSetDataPath(dataHelper.getDataBasePath().getAbsolutePath());
+        nativeSetDataPath(dataHelper.getDataBasePath().getAbsolutePath(), mode);
         nativeDeploy();
     }
 
@@ -137,7 +157,7 @@ final class RecognitionCoreNdk implements RecognitionCoreImpl {
                 mTorchStatusListener = null;
             }
             if (listener != null) {
-                mTorchStatusListener = new TorchStatusListenerHandler(Looper.myLooper(), listener);
+                mTorchStatusListener = new TorchStatusListenerHandler(Looper.getMainLooper(), listener);
             }
         }
     }
@@ -153,7 +173,7 @@ final class RecognitionCoreNdk implements RecognitionCoreImpl {
     }
 
     public Rect getCardFrameRect() {
-        return mCardFrameRect;
+        return new Rect(mCardFrameRect);
     }
 
     @DetectedBorderFlags
@@ -215,6 +235,7 @@ final class RecognitionCoreNdk implements RecognitionCoreImpl {
     @Keep
     @WorkerThread
     private static void onCardImageReceived(Bitmap cardImage) {
+        if (sInstance == null) return;
         Message msg = Message.obtain(sInstance.mMainThreadHandler, MESSAGE_CARD_IMAGE_RECEIVED, cardImage);
         msg.sendToTarget();
     }
@@ -234,17 +255,11 @@ final class RecognitionCoreNdk implements RecognitionCoreImpl {
         }
     }
 
-    @Override
-    protected void finalize() throws Throwable {
-        nativeDestroy();
-        super.finalize();
-    }
-
     static native void nativeInit();
 
     static native void nativeDestroy();
 
-    native void nativeSetDataPath(String path);
+    native void nativeSetDataPath(String path, @RecognitionMode int recognitionMode);
 
     native void nativeDeploy();
 

@@ -1,10 +1,3 @@
-//
-//  NameRecognizer.h
-//  CardRecognizer
-//
-//  Created by Vladimir Tchernitski on 08/02/16.
-//  Copyright © 2016 Vladimir Tchernitski. All rights reserved.
-//
 
 #ifndef NameRecognizer_h
 #define NameRecognizer_h
@@ -33,7 +26,7 @@ public:
     
     virtual bool Deploy();
     
-    virtual void SetRecognitionMode(Lens24RecognizerMode flag);
+    virtual void SetRecognitionMode(Lens24Mode flag);
     
     virtual void SetDelegate(const shared_ptr<IRecognitionCoreDelegate>& delegate);
     
@@ -73,7 +66,7 @@ private:
     string _pathNameDictPath;
     std::istringstream _namesDict;
     
-    Lens24RecognizerMode _mode;
+    Lens24Mode _mode;
 };
 
 

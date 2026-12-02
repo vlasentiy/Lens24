@@ -10,6 +10,14 @@ public final class CardUtils {
 
     private CardUtils() {}
 
+    @Nullable
+    public static String formatExpiryDate(@Nullable String date) {
+        if (TextUtils.isEmpty(date) || date.length() < 4) {
+            return null;
+        }
+        return date.substring(0, 2) + '/' + date.substring(2);
+    }
+
     public static String prettyPrintCardNumber(@Nullable CharSequence cardNumber) {
         if (TextUtils.isEmpty(cardNumber)) {
             return "";

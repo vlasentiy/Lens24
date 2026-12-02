@@ -1,6 +1,8 @@
 <resources>
     <string name="lens24_hint_position_card_in_frame">Position your card in this frame</string>
     <string name="lens24_button_enter_card_number">Enter card details manually</string>
-    <string name="lens24_toggle_flash">Toggle flash</string>
+    <string name="lens24_flash_on">Turn flash on</string>
+    <string name="lens24_flash_off">Turn flash off</string>
     <string name="lens24_title">Scan card</string>
+    <string name="lens24_evaluation_watermark">Lens24 · Evaluation</string>
 </resources>

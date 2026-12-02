@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="lens24_toolbar_title_text_size">20sp</dimen>
+    <dimen name="lens24_toolbar_icon_size">20dp</dimen>
+    <dimen name="lens24_hint_text_size">16sp</dimen>
+    <dimen name="lens24_screen_horizontal_margin">16dp</dimen>
+    <dimen name="lens24_bottom_action_button_min_height">52dp</dimen>
+    <dimen name="lens24_manual_input_button_stroke_width">1dp</dimen>
+</resources>

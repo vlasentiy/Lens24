@@ -2,8 +2,6 @@
 //  WOTorchDelegate.h
 //  CardRecognizer
 //
-//  Created by Vladimir Tchernitski on 28/10/15.
-//  Copyright © 2015 Vladimir Tchernitski. All rights reserved.
 //
 
 #include <memory>
@@ -16,7 +14,7 @@ class CTorchDelegate : public ITorchDelegate/* , public enable_shared_from_this<
 public:
     
     CTorchDelegate();
-    ~CTorchDelegate() {};
+    ~CTorchDelegate();
     
 public:
     

@@ -1,0 +1,4 @@
+# Reference token for applicationId lens24.demo (open MIT SDK does not enforce the gate).
+# Used when testing with lens24f or future closed builds.
+# Mint: dart run tool/issue_license.dart --android lens24.demo --ios com.lens24.demo --days 36525
+L24.1.example.token.goes.here

@@ -1,10 +1,3 @@
-//
-//  INameRecognizer.h
-//  CardRecognizer
-//
-//  Created by Vladimir Tchernitski on 08/02/16.
-//  Copyright © 2016 Vladimir Tchernitski. All rights reserved.
-//
 
 #ifndef INameRecognizer_h
 #define INameRecognizer_h
@@ -28,7 +21,7 @@ public:
     virtual shared_ptr<INeuralNetworkResultList> Process(cv::Mat& frame, vector<cv::Mat>& samples, std::string& postprocessedName) = 0;
     virtual bool Deploy() = 0;
     
-    virtual void SetRecognitionMode(Lens24RecognizerMode flag) = 0;
+    virtual void SetRecognitionMode(Lens24Mode flag) = 0;
     
     virtual void SetDelegate(const shared_ptr<IRecognitionCoreDelegate>& delegate) = 0;
     

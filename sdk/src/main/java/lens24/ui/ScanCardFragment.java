@@ -2,13 +2,13 @@ package lens24.ui;
 
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.hardware.Camera;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.os.VibratorManager;
 import android.text.TextUtils;
 import android.transition.Fade;
 import android.transition.Transition;
@@ -18,10 +18,11 @@ import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuInflater;
 import android.view.MenuItem;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.view.animation.Animation;
-import android.widget.Button;
 import android.widget.TextView;
 
 import java.io.ByteArrayOutputStream;
@@ -29,25 +30,29 @@ import java.io.ByteArrayOutputStream;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RestrictTo;
+import androidx.activity.OnBackPressedCallback;
+import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.appcompat.widget.Toolbar;
+import com.google.android.material.appbar.AppBarLayout;
+import com.google.android.material.appbar.MaterialToolbar;
 import androidx.core.content.ContextCompat;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.MenuProvider;
+import androidx.lifecycle.Lifecycle;
+import com.google.android.material.button.MaterialButton;
 import androidx.fragment.app.Fragment;
+import lens24.camera.CameraCapabilities;
 import lens24.camera.ScanManager;
 import lens24.camera.widget.CameraPreviewLayout;
 import lens24.intent.Card;
 import lens24.intent.ScanCardIntent;
+import lens24.ndk.RecognitionModeBuilder;
 import lens24.ndk.RecognitionResult;
 import lens24.sdk.R;
+import lens24.utils.CardImageDefaults;
+import lens24.utils.CardUtils;
 import lens24.utils.Constants;
+import lens24.utils.IntentUtils;
 
-import static lens24.ndk.RecognitionConstants.RECOGNIZER_MODE_DATE;
-import static lens24.ndk.RecognitionConstants.RECOGNIZER_MODE_GRAB_CARD_IMAGE;
-import static lens24.ndk.RecognitionConstants.RECOGNIZER_MODE_NAME;
-import static lens24.ndk.RecognitionConstants.RECOGNIZER_MODE_NUMBER;
 
 @RestrictTo(RestrictTo.Scope.LIBRARY)
 public class ScanCardFragment extends Fragment {
@@ -56,7 +61,12 @@ public class ScanCardFragment extends Fragment {
 
     private CameraPreviewLayout mCameraPreviewLayout;
 
-    private Button bManual;
+    private MaterialToolbar mToolbar;
+
+    @Nullable
+    private MenuProvider mFlashMenuProvider;
+
+    private MaterialButton bManual;
 
     private ViewGroup mMainContent;
 
@@ -86,9 +96,7 @@ public class ScanCardFragment extends Fragment {
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         mRequest = null;
-        if (getArguments() != null) {
-            mRequest = getArguments().getParcelable(ScanCardIntent.KEY_SCAN_CARD_REQUEST);
-        }
+        mRequest = IntentUtils.getParcelable(getArguments(), ScanCardIntent.KEY_SCAN_CARD_REQUEST, ScanCardRequest.class);
         if (mRequest == null) mRequest = ScanCardRequest.getDefault();
     }
 
@@ -111,8 +119,15 @@ public class ScanCardFragment extends Fragment {
         mCameraPreviewLayout = root.findViewById(R.id.card_recognition_view);
         mMainContent = root.findViewById(R.id.lens24_main_content);
 
+        int mainColor = mRequest.getMainColor();
+        if (mainColor == 0) {
+            mainColor = ContextCompat.getColor(requireContext(), R.color.lens24_primary_color);
+        }
+        mCameraPreviewLayout.setMainColor(mainColor);
+
         initView(root);
         showMainContent();
+        applyEvaluationWatermark(root);
 
         return root;
     }
@@ -122,31 +137,33 @@ public class ScanCardFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
-        ViewCompat.setOnApplyWindowInsetsListener(view, (v, windowInsets) -> {
-            Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
-            v.setPadding(insets.left, insets.top, insets.right, insets.bottom);
-            return windowInsets;
-        });
-    }
+        Lens24EdgeToEdge.applyScanCardWindowInsets((ViewGroup) view);
 
-    @Override
-    public void onActivityCreated(@Nullable Bundle savedInstanceState) {
-        super.onActivityCreated(savedInstanceState);
-        int recognitionMode = RECOGNIZER_MODE_NUMBER;
-        if (mRequest.isScanCardHolderEnabled()) recognitionMode |= RECOGNIZER_MODE_NAME;
-        if (mRequest.isScanExpirationDateEnabled()) recognitionMode |= RECOGNIZER_MODE_DATE;
-        if (mRequest.isGrabCardImageEnabled()) recognitionMode |= RECOGNIZER_MODE_GRAB_CARD_IMAGE;
+        requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(),
+                new OnBackPressedCallback(true) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        if (mListener != null) {
+                            mListener.onScanCardCanceled(ScanCardIntent.BACK_PRESSED);
+                        }
+                    }
+                });
+
+        int recognitionMode = RecognitionModeBuilder.fromScanCardRequest(mRequest);
         mScanManager = new ScanManager(recognitionMode, getActivity(), mCameraPreviewLayout, new ScanManager.Callbacks() {
 
             private byte[] mLastCardImage = null;
 
+            /** When grab-card is on, wait for the image (iOS Lens24 sync result mode). */
+            @Nullable
+            private Card mPendingCardAwaitingImage = null;
+
             @Override
-            public void onCameraOpened(Camera.Parameters cameraParameters) {
-                isFlashSupported = (cameraParameters.getSupportedFlashModes() != null
-                        && !cameraParameters.getSupportedFlashModes().isEmpty());
+            public void onCameraOpened(CameraCapabilities cameraCapabilities) {
+                isFlashSupported = cameraCapabilities.isFlashSupported;
                 if (getView() == null) return;
-                mCameraPreviewLayout.setBackgroundDrawable(null);
-                setHasOptionsMenu(isFlashSupported);
+                mCameraPreviewLayout.setBackground(null);
+                updateFlashMenuVisibility(isFlashSupported);
             }
 
             @Override
@@ -162,24 +179,34 @@ public class ScanCardFragment extends Fragment {
                     if (mRequest.isVibrationEnabled()) vibrate();
                 }
                 if (result.isFinal()) {
-                    String date;
-                    if (TextUtils.isEmpty(result.getDate())) {
-                        date = null;
-                    } else {
-                        assert result.getDate() != null;
-                        date = result.getDate().substring(0, 2) + '/' + result.getDate().substring(2);
-                    }
+                    String date = CardUtils.formatExpiryDate(result.getDate());
 
                     Card card = new Card(result.getNumber(), result.getName(), date);
                     byte[] cardImage = mLastCardImage;
+                    if (cardImage == null && result.getCardImage() != null) {
+                        cardImage = compressCardImage(result.getCardImage());
+                    }
+                    if (mRequest.isGrabCardImageEnabled() && cardImage == null) {
+                        mPendingCardAwaitingImage = card;
+                        return;
+                    }
                     mLastCardImage = null;
+                    mPendingCardAwaitingImage = null;
                     finishWithResult(card, cardImage);
                 }
             }
 
             @Override
             public void onCardImageReceived(Bitmap cardImage) {
-                mLastCardImage = compressCardImage(cardImage);
+                byte[] jpeg = compressCardImage(cardImage);
+                if (mPendingCardAwaitingImage != null) {
+                    Card pending = mPendingCardAwaitingImage;
+                    mPendingCardAwaitingImage = null;
+                    mLastCardImage = null;
+                    finishWithResult(pending, jpeg);
+                } else {
+                    mLastCardImage = jpeg;
+                }
             }
 
             @Override
@@ -197,20 +224,29 @@ public class ScanCardFragment extends Fragment {
             @Override
             public void onTorchStatusChanged(boolean turnTorchOn) {
                 MenuItem menuItem = toolbarMenu != null ? toolbarMenu.findItem(R.id.flash) : null;
-                if (getContext() != null && menuItem != null) {
-                    new Handler(Looper.getMainLooper()).post(() ->
-                            menuItem.setIcon(ContextCompat.getDrawable(getContext(), turnTorchOn ? R.drawable.lens24_ic_flash_on : R.drawable.lens24_ic_flash_off)));
+                if (menuItem != null) {
+                    new Handler(Looper.getMainLooper()).post(() -> updateFlashMenuItem(menuItem, turnTorchOn));
                 }
             }
 
             @Nullable
             private byte[] compressCardImage(Bitmap img) {
+                Bitmap toEncode = img;
+                if (mRequest.isWatermarkEnabled()) {
+                    toEncode = EvaluationWatermark.stampCardImage(requireContext(), img);
+                }
                 byte[] result;
                 ByteArrayOutputStream stream = new ByteArrayOutputStream();
-                if (img.compress(Bitmap.CompressFormat.JPEG, 80, stream)) {
+                if (toEncode.compress(
+                        Bitmap.CompressFormat.JPEG,
+                        CardImageDefaults.JPEG_QUALITY_PERCENT,
+                        stream)) {
                     result = stream.toByteArray();
                 } else {
                     result = null;
+                }
+                if (toEncode != img) {
+                    toEncode.recycle();
                 }
                 return result;
             }
@@ -260,7 +296,7 @@ public class ScanCardFragment extends Fragment {
                 }
             }
         });
-        bManual.setTextColor(mRequest.getMainColor());
+        ScanCardUi.applyScanManualInputButtonStyle(bManual);
         bManual.setVisibility(mRequest.getManualInputButtonLabel() == null ? View.GONE : View.VISIBLE);
         bManual.setText(mRequest.getManualInputButtonLabel());
         bManual.setEnabled(true);
@@ -275,34 +311,74 @@ public class ScanCardFragment extends Fragment {
     }
 
     private void initToolbar(View view) {
-        Toolbar mToolbar = view.findViewById(R.id.lens24_toolbar);
-        mToolbar.setTitle(mRequest.getTitle() == null ? "" : mRequest.getTitle());
+        mToolbar = view.findViewById(R.id.lens24_toolbar);
+        CharSequence title = mRequest.getTitle() == null ? "" : mRequest.getTitle();
+        mToolbar.setTitle(title);
         AppCompatActivity appCompatActivity = ((AppCompatActivity) getActivity());
         appCompatActivity.setSupportActionBar(mToolbar);
-        appCompatActivity.getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-        appCompatActivity.getSupportActionBar().setDisplayShowHomeEnabled(true);
+        ActionBar actionBar = appCompatActivity.getSupportActionBar();
+        if (actionBar != null) {
+            actionBar.setDisplayHomeAsUpEnabled(true);
+            actionBar.setHomeActionContentDescription(androidx.appcompat.R.string.abc_action_bar_up_description);
+        }
+        mToolbar.setNavigationContentDescription(androidx.appcompat.R.string.abc_action_bar_up_description);
 
-        mToolbar.setNavigationIcon(R.drawable.lens24_ic_close);
         mToolbar.setNavigationOnClickListener(v -> {
-            if (mListener != null)
+            if (mListener != null) {
                 mListener.onScanCardCanceled(ScanCardIntent.BACK_PRESSED);
-            getActivity().onBackPressed();
-        });
-
-        mToolbar.setOnMenuItemClickListener(item -> {
-            if (item.getItemId() == R.id.flash) {
-                if (mScanManager != null) mScanManager.toggleFlash();
             }
-
-            return false;
+            requireActivity().finish();
         });
     }
 
-    @Override
-    public void onCreateOptionsMenu(@NonNull Menu menu, @NonNull MenuInflater inflater) {
-        inflater.inflate(R.menu.lens24_menu, menu);
-        toolbarMenu = menu;
-        super.onCreateOptionsMenu(menu, inflater);
+    private void updateFlashMenuVisibility(boolean visible) {
+        if (mToolbar == null) {
+            return;
+        }
+        if (visible) {
+            if (mFlashMenuProvider != null) {
+                return;
+            }
+            mFlashMenuProvider = new MenuProvider() {
+                @Override
+                public void onCreateMenu(@NonNull Menu menu, @NonNull MenuInflater inflater) {
+                    inflater.inflate(R.menu.lens24_menu, menu);
+                    toolbarMenu = menu;
+                    MenuItem flashItem = menu.findItem(R.id.flash);
+                    if (flashItem != null) {
+                        updateFlashMenuItem(flashItem, false);
+                    }
+                }
+
+                @Override
+                public boolean onMenuItemSelected(@NonNull MenuItem menuItem) {
+                    if (menuItem.getItemId() == R.id.flash) {
+                        if (mScanManager != null) {
+                            mScanManager.toggleFlash();
+                        }
+                        return true;
+                    }
+                    return false;
+                }
+            };
+            mToolbar.addMenuProvider(mFlashMenuProvider, getViewLifecycleOwner(), Lifecycle.State.RESUMED);
+        } else if (mFlashMenuProvider != null) {
+            mToolbar.removeMenuProvider(mFlashMenuProvider);
+            mFlashMenuProvider = null;
+            toolbarMenu = null;
+        }
+    }
+
+    private void updateFlashMenuItem(@NonNull MenuItem menuItem, boolean torchOn) {
+        Context context = getContext();
+        if (context == null) {
+            return;
+        }
+        int actionLabelRes = torchOn ? R.string.lens24_flash_off : R.string.lens24_flash_on;
+        menuItem.setTitle(actionLabelRes);
+        menuItem.setContentDescription(context.getString(actionLabelRes));
+        menuItem.setIcon(ScanCardUi.tintToolbarIcon(context, ContextCompat.getDrawable(
+                context, torchOn ? R.drawable.lens24_ic_flash_on : R.drawable.lens24_ic_flash_off)));
     }
 
     private void showMainContent() {
@@ -323,15 +399,44 @@ public class ScanCardFragment extends Fragment {
         if (mListener != null) mListener.onScanCardFinished(card, cardImage);
     }
 
+    @SuppressWarnings("deprecation")
+    private static Vibrator getLegacyVibrator(Context context) {
+        return (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
+    }
+
     private void vibrate() {
         Context context = getContext();
-        if (context == null) return;
-        Vibrator v = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            v.vibrate(VibrationEffect.createOneShot(200, VibrationEffect.DEFAULT_AMPLITUDE));
-        } else {
-            v.vibrate(200);
+        if (context == null) {
+            return;
         }
+        Vibrator vibrator;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            VibratorManager vibratorManager = (VibratorManager) context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+            if (vibratorManager == null) {
+                return;
+            }
+            vibrator = vibratorManager.getDefaultVibrator();
+        } else {
+            vibrator = getLegacyVibrator(context);
+        }
+        if (vibrator == null || !vibrator.hasVibrator()) {
+            return;
+        }
+        vibrator.vibrate(VibrationEffect.createOneShot(200, VibrationEffect.DEFAULT_AMPLITUDE));
+    }
+
+    private void applyEvaluationWatermark(View root) {
+        if (!mRequest.isWatermarkEnabled() || !(root instanceof FrameLayout)) {
+            return;
+        }
+        EvaluationWatermarkView watermark = new EvaluationWatermarkView(requireContext());
+        watermark.setAlpha(EvaluationWatermark.BLEND_OPACITY);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+        );
+        ((FrameLayout) root).addView(watermark, params);
     }
 
     private void hide(View view) {

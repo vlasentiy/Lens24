@@ -21,7 +21,7 @@ class CardRectCoordsMapper {
 
     private static final PointF DEFAULT_CARD_DATE_POS = new PointF(289f,321f);
 
-    private static final PointF DEFAULT_CARD_HOLDER_POS = new PointF(33f,364f);
+    private static final PointF DEFAULT_CARD_HOLDER_POS = new PointF(33f, 384f);
 
     private static final float DEFAULT_CARD_NUMBER_FONT_SIZE = 40;
 

@@ -1,10 +1,3 @@
-//
-//  INumberRecognizer.h
-//  CardRecognizer
-//
-//  Created by Vladimir Tchernitski on 11/01/16.
-//  Copyright © 2016 Vladimir Tchernitski. All rights reserved.
-//
 
 #ifndef INumberRecognizer_h
 #define INumberRecognizer_h
@@ -28,7 +21,7 @@ public:
     virtual shared_ptr<INeuralNetworkResultList> Process(cv::Mat& matrix, cv::Rect& boundingRect) = 0;
     virtual bool Deploy() = 0;
     
-    virtual void SetRecognitionMode(Lens24RecognizerMode flag) = 0;
+    virtual void SetRecognitionMode(Lens24Mode flag) = 0;
     
     virtual void SetPathNumberRecognitionModel(const string& path) = 0;
     virtual void SetPathNumberRecognitionStruct(const string& path) = 0;

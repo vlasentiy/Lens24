@@ -1,13 +1,8 @@
-//
-//  RecognitionResult.h
-//  CardRecognizer
-//
-//  Created by Vladimir Tchernitski on 11/01/16.
-//  Copyright © 2016 Vladimir Tchernitski. All rights reserved.
-//
 
 #ifndef RecognitionResult_h
 #define RecognitionResult_h
+
+#include <mutex>
 
 #include "IRecognitionResult.h"
 
@@ -42,7 +37,11 @@ public:
     virtual void SetPostprocessedName(std::string name);
         
 private:
-    
+
+    /// Touched by the camera queue (status reads), the recognition thread (writes)
+    /// and the main thread (Reset via pause/resume), so every access is guarded.
+    mutable std::mutex _mutex;
+
     shared_ptr<INeuralNetworkResultList> _numberResult;
     shared_ptr<INeuralNetworkResultList> _dateResult;
     shared_ptr<INeuralNetworkResultList> _nameResult;

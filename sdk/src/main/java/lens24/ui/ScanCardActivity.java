@@ -6,11 +6,12 @@ import android.os.Parcelable;
 import android.util.Log;
 import android.view.WindowManager;
 
+import java.io.File;
+
 import androidx.annotation.Nullable;
 import androidx.annotation.RestrictTo;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowCompat;
 import androidx.fragment.app.Fragment;
 import lens24.camera.RecognitionAvailabilityChecker;
 import lens24.camera.RecognitionCoreUtils;
@@ -18,16 +19,21 @@ import lens24.camera.RecognitionUnavailableException;
 import lens24.intent.Card;
 import lens24.intent.ScanCardIntent;
 import lens24.sdk.BuildConfig;
+import lens24.utils.CardImageCache;
+import lens24.utils.IntentUtils;
 
 public class ScanCardActivity extends AppCompatActivity implements ScanCardFragment.InteractionListener,
         InitLibraryFragment.InteractionListener {
 
     private static final String TAG = "ScanCardActivity";
 
+    @Nullable
+    private File mPendingCardImageFile;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        Lens24EdgeToEdge.enable(this);
         super.onCreate(savedInstanceState);
-        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         if (!BuildConfig.DEBUG) {
             getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
         }
@@ -83,9 +89,25 @@ public class ScanCardActivity extends AppCompatActivity implements ScanCardFragm
     public void onScanCardFinished(Card card, @Nullable byte[] cardImage) {
         Intent intent = new Intent();
         intent.putExtra(ScanCardIntent.RESULT_CARD_DATA, (Parcelable) card);
-        if (cardImage != null) intent.putExtra(ScanCardIntent.RESULT_CARD_IMAGE, cardImage);
+        if (cardImage != null) {
+            intent.putExtra(ScanCardIntent.RESULT_CARD_IMAGE, cardImage);
+            File cacheFile = CardImageCache.writeJpeg(getCacheDir(), cardImage);
+            if (cacheFile != null) {
+                mPendingCardImageFile = cacheFile;
+                intent.putExtra(ScanCardIntent.RESULT_CARD_IMAGE_URI, cacheFile.getAbsolutePath());
+            }
+        }
         setResult(RESULT_OK, intent);
         finish();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (!isFinishing()) {
+            CardImageCache.deleteQuietly(mPendingCardImageFile);
+        }
+        mPendingCardImageFile = null;
+        super.onDestroy();
     }
 
     @Override
@@ -111,7 +133,8 @@ public class ScanCardActivity extends AppCompatActivity implements ScanCardFragm
     }
 
     private ScanCardRequest getScanRequest() {
-        ScanCardRequest request = getIntent().getParcelableExtra(ScanCardIntent.KEY_SCAN_CARD_REQUEST);
+        ScanCardRequest request = IntentUtils.getParcelableExtra(
+                getIntent(), ScanCardIntent.KEY_SCAN_CARD_REQUEST, ScanCardRequest.class);
         if (request == null) {
             request = ScanCardRequest.getDefault();
         }

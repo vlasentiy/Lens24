@@ -2,7 +2,6 @@ package lens24.camera;
 
 import android.content.Context;
 import android.graphics.SurfaceTexture;
-import android.hardware.Camera;
 import android.opengl.GLES20;
 import android.opengl.Matrix;
 import android.os.Handler;
@@ -11,7 +10,6 @@ import android.os.Message;
 import android.util.Log;
 import android.view.SurfaceHolder;
 
-import java.io.IOException;
 import java.lang.ref.WeakReference;
 
 import androidx.annotation.RestrictTo;
@@ -67,6 +65,8 @@ public final class RenderThread extends Thread {
     private int mCameraPreviewHeight = 720;
     private int mCameraRotation;
 
+    private final float[] mTexTransformMatrix = new float[16];
+
     private float mPosX, mPosY;
 
     private volatile boolean mOnFreeze;
@@ -90,7 +90,7 @@ public final class RenderThread extends Thread {
     public void run() {
         Looper.prepare();
 
-        if (DBG) Log.d(TAG, "Thread started. TID: " + Thread.currentThread().getId());
+        if (DBG) Log.d(TAG, "Thread started. TID: " + Thread.currentThread().threadId());
 
         // We need to create the Handler before reporting ready.
         mHandler = new RenderHandler(this);
@@ -117,31 +117,30 @@ public final class RenderThread extends Thread {
             });
             mCameraManager.setAutoFocusCallbacks(new AutoFocusManager.FocusMoveCallback() {
                 @Override
-                public void onAutoFocusMoving(boolean start, Camera camera) {
-                    mMainHandler.sendAutoFocusMoving(start, camera.getParameters().getFocusMode());
+                public void onAutoFocusMoving(boolean start, String focusMode) {
+                    mMainHandler.sendAutoFocusMoving(start, focusMode);
                 }
 
                 @Override
-                public void onAutoFocusComplete(boolean success, Camera camera) {
-                    mMainHandler.sendAutoFocusComplete(success, camera.getParameters().getFocusMode());
+                public void onAutoFocusComplete(boolean success, String focusMode) {
+                    mMainHandler.sendAutoFocusComplete(success, focusMode);
                 }
             });
 
-            Camera.Size previewSize = mCameraManager.getCurrentPreviewSize();
+            lens24.utils.Size previewSize = mCameraManager.getCurrentPreviewSize();
             mCameraPreviewWidth = previewSize.width;
             mCameraPreviewHeight = previewSize.height;
             mCameraRotation = mCameraManager.calculateDataRotation();
-            assert mCameraManager.getCamera() != null;
-            mMainHandler.sendCameraOpened(mCameraManager.getCamera().getParameters());
+            mMainHandler.sendCameraOpened(mCameraManager.getCameraCapabilities());
         } catch (Exception e) {
             Looper looper = Looper.myLooper();
             if (looper != null) looper.quit();
 
-            if (mEglCore != null) mEglCore.release();
+            releaseEglCore();
 
             mMainHandler.sendOpenCameraError(e);
 
-            if (DBG) Log.d(TAG, "Thread finished. TID: " + Thread.currentThread().getId());
+            if (DBG) Log.d(TAG, "Thread finished. TID: " + Thread.currentThread().threadId());
             synchronized (mStartLock) {
                 mReady = false;
                 mStartLock.notify();
@@ -155,12 +154,13 @@ public final class RenderThread extends Thread {
             mMainHandler.sendRenderThreadError(e);
         } finally {
             if (DBG) Log.d(TAG, "looper quit");
-            mCameraManager.releaseCamera();
+            if (mCameraManager != null) {
+                mCameraManager.releaseCamera();
+            }
 
-            releaseGl();
-            mEglCore.release();
+            releaseEglCore();
 
-            if (DBG) Log.d(TAG, "Thread finished. TID: " + Thread.currentThread().getId());
+            if (DBG) Log.d(TAG, "Thread finished. TID: " + Thread.currentThread().threadId());
             synchronized (mStartLock) {
                 mReady = false;
             }
@@ -192,6 +192,18 @@ public final class RenderThread extends Thread {
     }
 
     /**
+     * Releases GL surfaces/textures and the EGL context. Must run on the render thread.
+     */
+    private void releaseEglCore() {
+        if (mEglCore == null || mEglCore.isReleased()) {
+            return;
+        }
+        releaseGl();
+        mEglCore.release();
+        mEglCore = null;
+    }
+
+    /**
      * Returns the render thread's Handler.  This may be called from any thread.
      */
     public RenderHandler getHandler() {
@@ -211,6 +223,7 @@ public final class RenderThread extends Thread {
         mTexProgram = new Texture2dProgram();
         int textureId = mTexProgram.createTextureObject();
         mCameraTexture = new SurfaceTexture(textureId);
+        Matrix.setIdentityM(mTexTransformMatrix, 0);
         mRect.setTexture(textureId);
 
         if (!newSurface) {
@@ -235,6 +248,7 @@ public final class RenderThread extends Thread {
      */
     private void frameAvailable() {
         mCameraTexture.updateTexImage();
+        mCameraTexture.getTransformMatrix(mTexTransformMatrix);
         draw();
     }
 
@@ -251,13 +265,19 @@ public final class RenderThread extends Thread {
             mWindowSurface.release();
             mWindowSurface = null;
         }
+        if (mCameraTexture != null) {
+            mCameraTexture.release();
+            mCameraTexture = null;
+        }
         if (mTexProgram != null) {
             mTexProgram.release();
             mTexProgram = null;
         }
         GlUtil.checkGlError("releaseGl done");
 
-        mEglCore.makeNothingCurrent();
+        if (mEglCore != null && !mEglCore.isReleased()) {
+            mEglCore.makeNothingCurrent();
+        }
     }
 
     /**
@@ -278,6 +298,9 @@ public final class RenderThread extends Thread {
     private void orientationChanged(int rotation) {
         if (DBG) Log.d(TAG, "orientationChanged() called with: " +  "rotation = [" + rotation + "]");
         mCameraRotation = rotation;
+        if (mCameraManager != null) {
+            mCameraManager.updateDisplayRotation();
+        }
         updateGeometry();
     }
 
@@ -327,47 +350,20 @@ public final class RenderThread extends Thread {
 
         // Ready to go, start the camera.
         if (DBG) Log.d(TAG, "starting camera preview");
-        try {
-            mCameraManager.startPreview(mCameraTexture);
-        } catch (IOException ioe) {
-            throw new RuntimeException(ioe);
-        }
+        mCameraManager.startPreview(mCameraTexture);
+        lens24.utils.Size streamSize = mCameraManager.getCurrentPreviewSize();
+        mCameraPreviewWidth = streamSize.width;
+        mCameraPreviewHeight = streamSize.height;
+        updateGeometry();
     }
 
     /**
-     * Updates the geometry of mRect, based on the size of the window and the current
-     * values set by the UI.
+     * Full-window quad; aspect ratio and crop come from {@link SurfaceTexture#getTransformMatrix(float[])}.
      */
     private void updateGeometry() {
-        int viewWidth;
-        int viewHeight;
-        int newWidth;
-        int newHeight;
-        int previewWidth = mCameraPreviewWidth;
-        int previewHeight = mCameraPreviewHeight;
-
-        if (mCameraRotation % 180 == 0) {
-            viewWidth = mWindowSurfaceWidth;
-            viewHeight = mWindowSurfaceHeight;
-        } else {
-            viewWidth = mWindowSurfaceHeight;
-            viewHeight = mWindowSurfaceWidth;
-        }
-
-        // Center crop
-        if (previewWidth * viewHeight > previewHeight * viewWidth) {
-            // Scale to height
-            newWidth = (int)(previewWidth * viewHeight / (float)previewHeight + 0.5f);
-            newHeight = viewHeight;
-        } else {
-            // Scale to width
-            newWidth = viewWidth;
-            newHeight = (int)(previewHeight * viewWidth / (float)previewWidth + 0.5f);
-        }
-
-        mRect.setScale(newWidth, newHeight);
+        mRect.setScale(mWindowSurfaceWidth, mWindowSurfaceHeight);
         mRect.setPosition(mPosX, mPosY);
-        mRect.setRotation((360 - mCameraRotation) % 360);
+        mRect.setRotation(0);
     }
 
     /**
@@ -380,7 +376,7 @@ public final class RenderThread extends Thread {
 
         GLES20.glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
-        mRect.draw(mTexProgram, mDisplayProjectionMatrix);
+        mRect.draw(mTexProgram, mDisplayProjectionMatrix, mTexTransformMatrix);
         mWindowSurface.swapBuffers();
 
         GlUtil.checkGlError("draw done");
@@ -420,6 +416,7 @@ public final class RenderThread extends Thread {
          * Call from render thread.
          */
         public RenderHandler(RenderThread rt) {
+            super(Looper.myLooper());
             mWeakRenderThread = new WeakReference<>(rt);
         }
 

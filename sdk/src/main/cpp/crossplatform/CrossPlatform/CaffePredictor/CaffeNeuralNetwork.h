@@ -1,10 +1,3 @@
-//
-//  CaffeNeuralNetwork.h
-//  CardRecognizer
-//
-//  Created by Vladimir Tchernitski on 08/06/15.
-//  Copyright (c) 2015 Vladimir Tchernitski. All rights reserved.
-//
 
 #ifndef __CardRecognizer__CaffeNeuralNetwork__
 #define __CardRecognizer__CaffeNeuralNetwork__
@@ -39,7 +32,7 @@ public:
     
 private:
     
-    void ProcessResult(const caffe::Blob<float>* prob, shared_ptr<INeuralNetworkResultList>& resultList);
+    void ProcessResult(const caffe::Blob<float>* prob, shared_ptr<INeuralNetworkResultList>& resultList, int sampleCount);
     
 private:
     

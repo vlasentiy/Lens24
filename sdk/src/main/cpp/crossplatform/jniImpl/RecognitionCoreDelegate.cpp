@@ -2,14 +2,13 @@
 //  WORecognitionCoreDelegate.m
 //  CardRecognizer
 //
-//  Created by Vladimir Tchernitski on 13/01/16.
-//  Copyright © 2016 Vladimir Tchernitski. All rights reserved.
 //
 
 #include <time.h>
 #include <android/log.h>
 #include <unistd.h>
 #include "RecognitionCoreDelegate.h"
+#include "JniHelpers.h"
 #include "IRecognitionCore.h"
 #include "INeuralNetworkResult.h"
 #include "INeuralNetworkResultList.h"
@@ -40,33 +39,69 @@ CRecognitionCoreDelegate::CRecognitionCoreDelegate(void * env)
 {
     JNIEnv *_env = (JNIEnv*)env;
     _env->GetJavaVM(&_jvm);
+    _clazz = nullptr;
+    _clazzByteArray = nullptr;
+    _clazzBitmap = nullptr;
+    _bitmapConfigArgb8888Obj = nullptr;
+    _bitmapConfigRgb565Obj = nullptr;
 
     jclass tmp = _env->FindClass("lens24/ndk/RecognitionCoreNdk");
-    _clazz = (jclass)_env->NewGlobalRef(tmp);
+    if (tmp != nullptr) {
+        _clazz = (jclass)_env->NewGlobalRef(tmp);
+        _env->DeleteLocalRef(tmp);
+    }
 
-    _clazzByteArray = (jclass)_env->NewGlobalRef(_env->FindClass("[B"));
+    jclass byteArrayClass = _env->FindClass("[B");
+    if (byteArrayClass != nullptr) {
+        _clazzByteArray = (jclass)_env->NewGlobalRef(byteArrayClass);
+        _env->DeleteLocalRef(byteArrayClass);
+    }
 
-    _method = _env->GetStaticMethodID(_clazz, "onRecognitionResultReceived",
-                                      "("
-                                              "ZZ"
-                                              "Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;"
-                                              "Landroid/graphics/Bitmap;"
-                                              "IIII"
-                                              ")V");
+    if (_clazz != nullptr) {
+        _method = _env->GetStaticMethodID(_clazz, "onRecognitionResultReceived",
+                                          "("
+                                                  "ZZ"
+                                                  "Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;"
+                                                  "Landroid/graphics/Bitmap;"
+                                                  "IIII"
+                                                  ")V");
 
-    _methodCardDidExtractCb = _env->GetStaticMethodID(_clazz, "onCardImageReceived", "(Landroid/graphics/Bitmap;)V");
+        _methodCardDidExtractCb = _env->GetStaticMethodID(_clazz, "onCardImageReceived", "(Landroid/graphics/Bitmap;)V");
+    }
 
-    _clazzBitmap = (jclass)_env->NewGlobalRef(_env->FindClass("android/graphics/Bitmap"));
-    _methodCreateBitmap = _env->GetStaticMethodID(_clazzBitmap, "createBitmap",
-                                                  "([IIILandroid/graphics/Bitmap$Config;)Landroid/graphics/Bitmap;");
+    jclass bitmapClass = _env->FindClass("android/graphics/Bitmap");
+    if (bitmapClass != nullptr) {
+        _clazzBitmap = (jclass)_env->NewGlobalRef(bitmapClass);
+        _methodCreateBitmap = _env->GetStaticMethodID(_clazzBitmap, "createBitmap",
+                                                      "([IIILandroid/graphics/Bitmap$Config;)Landroid/graphics/Bitmap;");
+        _env->DeleteLocalRef(bitmapClass);
+    }
 
     jclass bitmapConfig = _env->FindClass("android/graphics/Bitmap$Config");
-    jfieldID rgb8888FieldID = _env->GetStaticFieldID(bitmapConfig, "ARGB_8888", "Landroid/graphics/Bitmap$Config;");
-    _bitmapConfigArgb8888Obj = (jclass)_env->NewGlobalRef(_env->GetStaticObjectField(bitmapConfig, rgb8888FieldID));
+    if (bitmapConfig != nullptr) {
+        jfieldID rgb8888FieldID = _env->GetStaticFieldID(bitmapConfig, "ARGB_8888", "Landroid/graphics/Bitmap$Config;");
+        _bitmapConfigArgb8888Obj = _env->NewGlobalRef(_env->GetStaticObjectField(bitmapConfig, rgb8888FieldID));
 
-    jfieldID rgb565FieldID = _env->GetStaticFieldID(bitmapConfig, "RGB_565", "Landroid/graphics/Bitmap$Config;");
-    _bitmapConfigRgb565Obj = (jclass)_env->NewGlobalRef(_env->GetStaticObjectField(bitmapConfig, rgb565FieldID));
+        jfieldID rgb565FieldID = _env->GetStaticFieldID(bitmapConfig, "RGB_565", "Landroid/graphics/Bitmap$Config;");
+        _bitmapConfigRgb565Obj = _env->NewGlobalRef(_env->GetStaticObjectField(bitmapConfig, rgb565FieldID));
+        _env->DeleteLocalRef(bitmapConfig);
+    }
 
+    ClearJniException(_env);
+}
+
+CRecognitionCoreDelegate::~CRecognitionCoreDelegate()
+{
+    DeleteGlobalRef(_jvm, reinterpret_cast<jobject>(_clazz));
+    DeleteGlobalRef(_jvm, reinterpret_cast<jobject>(_clazzByteArray));
+    DeleteGlobalRef(_jvm, reinterpret_cast<jobject>(_clazzBitmap));
+    DeleteGlobalRef(_jvm, _bitmapConfigArgb8888Obj);
+    DeleteGlobalRef(_jvm, _bitmapConfigRgb565Obj);
+    _clazz = nullptr;
+    _clazzByteArray = nullptr;
+    _clazzBitmap = nullptr;
+    _bitmapConfigArgb8888Obj = nullptr;
+    _bitmapConfigRgb565Obj = nullptr;
 }
 
 void CRecognitionCoreDelegate::RecognitionDidFinish(const shared_ptr<IRecognitionResult> &result, Lens24RecognizerMode resultFlags)
@@ -82,14 +117,18 @@ void CRecognitionCoreDelegate::RecognitionDidFinish(const shared_ptr<IRecognitio
 
     int64_t startTime = getTimeNsec();
 
-    _jvm->AttachCurrentThread(&jenv, NULL);
+    bool needDetach = false;
+    jenv = AttachCurrentThreadIfNeeded(_jvm, needDetach);
+    if (jenv == nullptr || _clazz == nullptr || _method == nullptr) {
+        return;
+    }
 
     try {
         // isFirst
-        jisFirst = (jboolean) (resultFlags & Lens24RecognizerModeNumber ? JNI_TRUE : JNI_FALSE);
+        jisFirst = (jboolean) (resultFlags & Lens24ModeNumber ? JNI_TRUE : JNI_FALSE);
 
         // isFinal
-        jisFinal = (jboolean) (resultFlags & Lens24RecognizerModeName ? JNI_TRUE : JNI_FALSE);
+        jisFinal = (jboolean) (resultFlags & Lens24ModeName ? JNI_TRUE : JNI_FALSE);
 
         // number
         shared_ptr<INeuralNetworkResultList> numberResult = result->GetNumberResult();
@@ -127,27 +166,19 @@ void CRecognitionCoreDelegate::RecognitionDidFinish(const shared_ptr<IRecognitio
             std::ostringstream nameRawStr;
             for (INeuralNetworkResultList::ResultIterator it = nameResult->Begin(); it != nameResult->End(); ++it) {
                 shared_ptr<INeuralNetworkResult> result = *it;
-                nameRawStr << alphabet[result->GetMaxIndex()];
+                const int index = result->GetMaxIndex();
+                if (index >= 0 && index < (int)alphabet.size()) {
+                    nameRawStr << alphabet[index];
+                }
             }
             jnameRaw = jenv->NewStringUTF(nameRawStr.str().c_str());
         }
 
-        // Card image
+        // Card image (grayscale normalized frame from recognition)
         {
             cv::Mat image = result->GetCardImage();
-
             if (!image.empty()) {
-                jintArray jArgb = jenv->NewIntArray(image.total());
-                unsigned *argb = (unsigned *) jenv->GetIntArrayElements(jArgb, NULL);
-
-                libyuv::YToARGB(image.data, image.cols, (uint8_t *) argb, image.cols * 4, image.cols,
-                                image.rows);
-
-                jenv->ReleaseIntArrayElements(jArgb, (jint *) argb, 0);
-                jCardImage = jenv->CallStaticObjectMethod(_clazzBitmap, _methodCreateBitmap,
-                                                          jArgb,
-                                                          image.cols, image.rows,
-                                                          _bitmapConfigRgb565Obj);
+                jCardImage = CreateJBitmap(jenv, image, _bitmapConfigRgb565Obj);
             }
         }
 
@@ -162,39 +193,90 @@ void CRecognitionCoreDelegate::RecognitionDidFinish(const shared_ptr<IRecognitio
                                    numberRect.width,
                                    numberRect.height);
     } catch (...) {
-        jenv->ThrowNew(jenv->FindClass("java/lang/Exception"), "RecognitionDidFinish() error");
+        if (jenv != nullptr) {
+            jenv->ThrowNew(jenv->FindClass("java/lang/Exception"), "RecognitionDidFinish() error");
+        }
     }
+
+    ClearJniException(jenv);
 
     LOGI("RecognitionDidFinish() execution time: %u ms",
                         (unsigned)((getTimeNsec() - startTime) / 1000000));
 
-    _jvm->DetachCurrentThread();
+    if (needDetach) {
+        _jvm->DetachCurrentThread();
+    }
 }
 
 void CRecognitionCoreDelegate::CardImageDidExtract(cv::Mat cardImage)
 {
-    JNIEnv *jenv = NULL;
-    _jvm->AttachCurrentThread(&jenv, NULL);
+    bool needDetach = false;
+    JNIEnv *jenv = AttachCurrentThreadIfNeeded(_jvm, needDetach);
+    if (jenv == nullptr || _clazz == nullptr || _methodCardDidExtractCb == nullptr) {
+        return;
+    }
+
     jobject jBitmap = CreateJBitmap(jenv, cardImage, _bitmapConfigRgb565Obj);
-    jenv->CallStaticVoidMethod(_clazz, _methodCardDidExtractCb, jBitmap, cardImage.rows, cardImage.cols);
-    _jvm->DetachCurrentThread();
+    if (jBitmap != nullptr) {
+        jenv->CallStaticVoidMethod(_clazz, _methodCardDidExtractCb, jBitmap);
+        jenv->DeleteLocalRef(jBitmap);
+    }
+    ClearJniException(jenv);
+
+    if (needDetach) {
+        _jvm->DetachCurrentThread();
+    }
 }
 
-jobject CRecognitionCoreDelegate::CreateJBitmap(JNIEnv *jenv, cv::Mat rgbImage, jobject bitmapConfigObj) {
-    int size = rgbImage.total();
-    jintArray jArgb = jenv->NewIntArray(size);
+jobject CRecognitionCoreDelegate::CreateJBitmap(JNIEnv *jenv, const cv::Mat &image, jobject bitmapConfigObj) {
+    if (image.empty() || image.cols <= 0 || image.rows <= 0) {
+        return nullptr;
+    }
+
+    const int width = image.cols;
+    const int height = image.rows;
+    jintArray jArgb = jenv->NewIntArray(width * height);
+    if (jArgb == nullptr) {
+        return nullptr;
+    }
 
     unsigned *argb = (unsigned *) jenv->GetIntArrayElements(jArgb, NULL);
-    libyuv::RAWToARGB(rgbImage.data, rgbImage.cols * 3,(uint8_t *)argb, rgbImage.cols * 4, rgbImage.cols, rgbImage.rows);
+    if (argb == nullptr) {
+        jenv->DeleteLocalRef(jArgb);
+        return nullptr;
+    }
+
+    uint8_t *argbBytes = reinterpret_cast<uint8_t *>(argb);
+    const int dstStride = width * 4;
+
+    if (image.channels() == 1) {
+        // Recognition frame is linear grayscale; YToARGB applies YUV luma scaling and skews colors.
+        for (int y = 0; y < height; ++y) {
+            const uint8_t *srcRow = image.ptr<uint8_t>(y);
+            uint8_t *dstRow = argbBytes + y * dstStride;
+            for (int x = 0; x < width; ++x) {
+                const uint8_t v = srcRow[x];
+                dstRow[x * 4 + 0] = v;
+                dstRow[x * 4 + 1] = v;
+                dstRow[x * 4 + 2] = v;
+                dstRow[x * 4 + 3] = 255;
+            }
+        }
+    } else if (image.channels() == 3) {
+        // CaptureView() yields RGB (COLOR_YUV2RGB_I420).
+        libyuv::RAWToARGB(image.data, static_cast<int>(image.step[0]), argbBytes, dstStride, width,
+                          height);
+    } else {
+        jenv->ReleaseIntArrayElements(jArgb, (jint *) argb, JNI_ABORT);
+        jenv->DeleteLocalRef(jArgb);
+        return nullptr;
+    }
+
     jenv->ReleaseIntArrayElements(jArgb, (jint *) argb, 0);
-    /*
-    cv::Mat tmp = cv::Mat (rgbImage.rows, rgbImage.cols, CV_8U, new cv:: Scalar(4));
-    cvtColor(rgbImage, tmp, CV_RGB2BGRA, 4);
-    jenv->SetIntArrayRegion(jArgb, 0, size, (const jint *) tmp.data);
-*/
-    jobject jBitmap = jenv->CallStaticObjectMethod(_clazzBitmap, _methodCreateBitmap,
-                                                   jArgb,
-                                                   rgbImage.cols, rgbImage.rows, bitmapConfigObj);
+
+    jobject jBitmap = jenv->CallStaticObjectMethod(_clazzBitmap, _methodCreateBitmap, jArgb, width,
+                                                   height, bitmapConfigObj);
+    jenv->DeleteLocalRef(jArgb);
 
     return jBitmap;
 }

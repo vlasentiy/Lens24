@@ -14,9 +14,10 @@
         android:glEsVersion="0x00020000"
         android:required="true" />
 
-    <application>
+    <application android:enableOnBackInvokedCallback="true">
         <activity
             android:name="lens24.ui.ScanCardActivity"
+            android:exported="false"
             android:screenOrientation="portrait"
             android:theme="@style/lens24_Theme" />
     </application>

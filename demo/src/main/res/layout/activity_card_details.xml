@@ -1,142 +1,238 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/card_details_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:fitsSystemWindows="true"
+    android:background="?attr/colorSurface"
     android:orientation="vertical">
 
-    <androidx.appcompat.widget.Toolbar
-        android:id="@+id/lens24_toolbar"
+    <com.google.android.material.appbar.AppBarLayout
+        android:id="@+id/demo_app_bar"
         android:layout_width="match_parent"
-        android:layout_height="?actionBarSize"
-        app:title="@string/card_details_card_title">
+        android:layout_height="wrap_content">
 
-        <androidx.appcompat.widget.AppCompatButton
-            android:id="@+id/button_next"
-            style="@style/Widget.AppCompat.Button.Borderless.Colored"
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:layout_gravity="end"
-            android:layout_margin="0dp"
-            android:background="?selectableItemBackground"
-            android:text="@string/validate"
-            android:textAllCaps="false"
-            tools:ignore="TextContrastCheck" />
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/lens24_toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="?attr/actionBarSize"
+            app:layout_scrollFlags="noScroll"
+            app:title="@string/card_details_card_title" />
 
-    </androidx.appcompat.widget.Toolbar>
+    </com.google.android.material.appbar.AppBarLayout>
 
     <ScrollView
+        android:id="@+id/card_details_scroll"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:clipToPadding="false"
         android:fillViewport="true"
         android:overScrollMode="never"
-        android:paddingLeft="@dimen/activity_horizontal_margin"
-        android:paddingRight="@dimen/activity_horizontal_margin"
+        android:paddingStart="@dimen/activity_horizontal_margin"
+        android:paddingTop="8dp"
+        android:paddingEnd="@dimen/activity_horizontal_margin"
         android:scrollbars="none">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:paddingBottom="16dp">
 
             <TextView
+                android:id="@+id/card_details_subhead"
+                style="@style/TextAppearance.Material3.BodyMedium"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
+                android:layout_marginBottom="16dp"
                 android:text="@string/card_details_subhead"
+                android:textColor="?attr/colorOnSurfaceVariant" />
+
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/scan_result_card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
                 android:visibility="gone"
-                tools:visibility="gone" />
+                tools:visibility="visible">
 
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/card_number_field"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="0dp">
-
-                <demo.widget.CardNumberEditText
-                    android:id="@+id/card_number_field_text"
-                    android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:hint="@string/card_details_card_number_field_label"
-                    tools:text="1234 5678 9012 3456" />
-
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/cardholder_field"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/cardholder_field_text"
-                    android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:hint="@string/card_details_cardholder_field_label"
-                    android:imeOptions="actionNext|flagNoExtractUi"
-                    android:inputType="textVisiblePassword|textCapCharacters"
-                    tools:text="CARDHOLDER NAME" />
-
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/expiry_date_field"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp">
-
-                <demo.widget.CardDateEditText
-                    android:id="@+id/expiry_date_field_text"
-                    android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:hint="@string/card_details_expiry_date_field_label"
-                    android:imeOptions="actionDone|flagNoExtractUi"
-                    tools:text="02/22" />
-
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <androidx.constraintlayout.widget.ConstraintLayout
-                android:layout_width="match_parent"
-                android:layout_height="match_parent">
-
-                <com.google.android.gms.ads.AdView
-                    android:id="@+id/adView"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:layout_marginBottom="16dp"
-                    app:adSize="MEDIUM_RECTANGLE"
-                    app:adUnitId="@string/adUnitId"
-                    app:layout_constraintBottom_toTopOf="@+id/scan_button"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toTopOf="parent">
+                    android:orientation="vertical"
+                    android:padding="16dp">
 
-                </com.google.android.gms.ads.AdView>
+                    <TextView
+                        android:id="@+id/scan_result_headline"
+                        style="@style/TextAppearance.Material3.TitleSmall"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textColor="?attr/colorOnSurface"
+                        tools:text="Card recognized" />
 
-                <Button
-                    android:id="@+id/scan_button"
-                    style="@style/Widget.AppCompat.Button.Colored"
-                    android:layout_width="0dp"
-                    android:layout_height="40dp"
-                    android:layout_marginTop="16dp"
-                    android:layout_marginBottom="16dp"
-                    android:background="@drawable/ripple_button"
-                    android:text="@string/scan"
-                    android:textAllCaps="false"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toTopOf="parent"
-                    app:layout_constraintVertical_bias="1.0"
-                    tools:ignore="TouchTargetSizeCheck,TextContrastCheck" />
-            </androidx.constraintlayout.widget.ConstraintLayout>
+                    <TextView
+                        android:id="@+id/scan_result_detail"
+                        style="@style/TextAppearance.Material3.BodyMedium"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        tools:text="4242 4242 4242 4242" />
+
+                </LinearLayout>
+
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_form_card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:id="@+id/card_number_field"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content">
+
+                        <demo.widget.CardNumberEditText
+                            android:id="@+id/card_number_field_text"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:autofillHints="creditCardNumber"
+                            android:hint="@string/card_details_card_number_field_label"
+                            android:importantForAutofill="yes"
+                            tools:text="1234 5678 9012 3456" />
+
+                    </com.google.android.material.textfield.TextInputLayout>
+
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:id="@+id/cardholder_field"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/demo_form_field_spacing">
+
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/cardholder_field_text"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:autofillHints="creditCardHolderName"
+                            android:hint="@string/card_details_cardholder_field_label"
+                            android:importantForAutofill="yes"
+                            android:imeOptions="actionNext|flagNoExtractUi"
+                            android:inputType="textVisiblePassword|textCapCharacters"
+                            tools:text="CARDHOLDER NAME" />
+
+                    </com.google.android.material.textfield.TextInputLayout>
+
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:id="@+id/expiry_date_field"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/demo_form_field_spacing">
+
+                        <demo.widget.CardDateEditText
+                            android:id="@+id/expiry_date_field_text"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:autofillHints="creditCardExpirationDate"
+                            android:hint="@string/card_details_expiry_date_field_label"
+                            android:importantForAutofill="yes"
+                            android:imeOptions="actionDone|flagNoExtractUi"
+                            tools:text="02/22" />
+
+                    </com.google.android.material.textfield.TextInputLayout>
+
+                </LinearLayout>
+
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_image_card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:id="@+id/card_image_label"
+                        style="@style/TextAppearance.Material3.TitleSmall"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="12dp"
+                        android:text="@string/card_details_captured_image_label"
+                        android:textColor="?attr/colorOnSurface" />
+
+                    <androidx.constraintlayout.widget.ConstraintLayout
+                        android:id="@+id/card_image_container"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content">
+
+                        <com.google.android.material.imageview.ShapeableImageView
+                            android:id="@+id/card_image_preview"
+                            android:layout_width="0dp"
+                            android:layout_height="0dp"
+                            android:background="?attr/colorSurfaceVariant"
+                            android:contentDescription="@string/card_details_captured_image_label"
+                            android:scaleType="centerCrop"
+                            app:layout_constraintDimensionRatio="856:540"
+                            app:layout_constraintEnd_toEndOf="parent"
+                            app:layout_constraintStart_toStartOf="parent"
+                            app:layout_constraintTop_toTopOf="parent"
+                            app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.Demo.CardImagePreview"
+                            tools:src="@android:drawable/ic_menu_gallery" />
+
+                    </androidx.constraintlayout.widget.ConstraintLayout>
+
+                </LinearLayout>
+
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.gms.ads.AdView
+                android:id="@+id/adView"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                app:adSize="MEDIUM_RECTANGLE"
+                app:adUnitId="@string/adUnitId" />
 
         </LinearLayout>
 
     </ScrollView>
+
+    <FrameLayout
+        android:id="@+id/card_details_bottom_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/colorSurface">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/scan_button"
+            style="@style/Demo.Widget.Button.BottomAction"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginStart="@dimen/lens24_screen_horizontal_margin"
+            android:layout_marginEnd="@dimen/lens24_screen_horizontal_margin"
+            android:layout_marginBottom="@dimen/lens24_screen_horizontal_margin"
+            android:text="@string/scan"
+            app:icon="@drawable/ic_scan_card"
+            tools:ignore="TouchTargetSizeCheck" />
+
+    </FrameLayout>
 
 </LinearLayout>

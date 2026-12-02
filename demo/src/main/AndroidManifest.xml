@@ -3,12 +3,14 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:theme="@style/Lens24"
         android:hardwareAccelerated="true"
-        tools:ignore="GoogleAppIndexingWarning">
+        tools:ignore="GoogleAppIndexingWarning"
+        tools:targetApi="tiramisu">
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="@string/adMobApiKey" />
@@ -27,7 +29,7 @@
 
         <activity
             android:name="demo.CardDetailsActivity"
-            android:exported="true"
+            android:exported="false"
             android:screenOrientation="portrait"
             android:parentActivityName="demo.IntroActivity"
             android:windowSoftInputMode="adjustResize"

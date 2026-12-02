@@ -13,19 +13,30 @@ android {
         multiDexEnabled = true
     }
     signingConfigs {
-        release
         debug
+        if (project.hasProperty('demoReleaseStoreFile')) {
+            release {
+                storeFile rootProject.file(demoReleaseStoreFile)
+                storePassword demoReleaseStorePassword
+                keyAlias demoReleaseKeyAlias
+                keyPassword demoReleaseKeyPassword
+            }
+        }
     }
     buildTypes {
         release {
-            minifyEnabled true
+            minifyEnabled = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             resValue 'string', "adUnitId", adUnitId
             resValue 'string', "adMobApiKey", adMobApiKey
+            // SDK showcase app: debug keystore unless demoRelease* is set in private.properties
+            signingConfig = project.hasProperty('demoReleaseStoreFile')
+                    ? signingConfigs.release
+                    : signingConfigs.debug
         }
         debug {
-            minifyEnabled false
-            jniDebuggable true
+            minifyEnabled = false
+            jniDebuggable = true
             resValue 'string', "adUnitId", adUnitIdDebug
             resValue 'string', "adMobApiKey", adMobApiKeyDebug
         }
@@ -39,13 +50,27 @@ android {
         }
     }
 
+    buildFeatures {
+        buildConfig = true
+        resValues = true
+    }
+
+    androidResources {
+        // Lottie reads zip via ZipInputStream; do not store-compress in APK.
+        noCompress 'zip'
+    }
+
     namespace = 'demo'
 }
+
+apply from: file("$projectDir/../gradle/license-assets.gradle")
 
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
     implementation project(path: ":sdk")
     implementation "androidx.appcompat:appcompat:$rootProject.ext.appCompatVersion"
+    implementation "androidx.activity:activity:$rootProject.ext.activityVersion"
+    implementation "androidx.constraintlayout:constraintlayout:$rootProject.ext.constraintlayoutVersion"
     implementation "com.google.android.material:material:$rootProject.ext.materialVersion"
     implementation "com.airbnb.android:lottie:$rootProject.ext.lottieVersion"
     implementation "com.google.android.gms:play-services-ads-lite:$rootProject.ext.adsVersion"

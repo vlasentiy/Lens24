@@ -33,7 +33,7 @@ android {
         release {
             minifyEnabled = true
             jniDebuggable = false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             consumerProguardFiles 'proguard-customer.pro'
         }
     }
@@ -46,20 +46,36 @@ android {
     resourcePrefix = "lens24_"
     namespace = 'lens24.sdk'
     lint {
-        targetSdk 36
+        targetSdk = 36
     }
     testOptions {
-        targetSdk 36
+        targetSdk = 36
     }
 }
+
+// Use sdk-relative path so this module builds when included from Flutter (rootProject ≠ lens24a).
+apply from: file("$projectDir/../gradle/license-assets.gradle")
 
 dependencies {
     implementation "androidx.constraintlayout:constraintlayout:$rootProject.ext.constraintlayoutVersion"
     implementation "androidx.appcompat:appcompat:$rootProject.ext.appCompatVersion"
+    def activityVersion = rootProject.ext.has("activityVersion")
+            ? rootProject.ext.activityVersion
+            : "1.13.0"
+    implementation "androidx.activity:activity:$activityVersion"
+    implementation "com.google.android.material:material:$rootProject.ext.materialVersion"
+
+    def camerax = rootProject.ext.has("cameraXVersion") ? rootProject.ext.cameraXVersion : "1.6.2"
+    implementation "androidx.camera:camera-core:$camerax"
+    implementation "androidx.camera:camera-camera2:$camerax"
+    implementation "androidx.camera:camera-lifecycle:$camerax"
+
+    androidTestImplementation "androidx.test.ext:junit:1.2.1"
+    androidTestImplementation "androidx.test:runner:1.6.2"
 }
 
 mavenPublishing {
-    coordinates("io.github.vlasentiy", "lens24", "3.0.0")
+    coordinates("io.github.vlasentiy", "lens24", "4.0.1")
     signAllPublications()
     publishToMavenCentral()
 

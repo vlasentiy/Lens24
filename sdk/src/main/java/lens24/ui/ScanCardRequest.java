@@ -37,9 +37,11 @@ public final class ScanCardRequest implements Parcelable {
 
     private final String mBottomHint;
 
+    private final boolean mWatermarkEnabled;
+
     private static final ScanCardRequest sDefaultInstance = new ScanCardRequest(
             DEFAULT_ENABLE_VIBRATION, DEFAULT_SCAN_EXPIRATION_DATE, DEFAULT_SCAN_CARD_HOLDER,
-            DEFAULT_GRAB_CARD_IMAGE, null, null, null, 0, null);
+            DEFAULT_GRAB_CARD_IMAGE, null, null, null, 0, null, false);
 
     private ScanCardRequest(Parcel in) {
         mEnableVibration = in.readByte() != 0;
@@ -51,6 +53,7 @@ public final class ScanCardRequest implements Parcelable {
         mManualInputButtonLabel = in.readString();
         mMainColor = in.readInt();
         mBottomHint = in.readString();
+        mWatermarkEnabled = in.readByte() != 0;
     }
 
     @Override
@@ -64,6 +67,7 @@ public final class ScanCardRequest implements Parcelable {
         dest.writeString(mManualInputButtonLabel);
         dest.writeInt(mMainColor);
         dest.writeString(mBottomHint);
+        dest.writeByte((byte) (mWatermarkEnabled ? 1 : 0));
     }
 
     @Override
@@ -95,7 +99,8 @@ public final class ScanCardRequest implements Parcelable {
                            String title,
                            String manualInputButtonLabel,
                            int mainColor,
-                           String bottomHint) {
+                           String bottomHint,
+                           boolean watermarkEnabled) {
         this.mEnableVibration = enableVibration;
         this.mScanExpirationDate = scanExpirationDate;
         this.mScanCardHolder = scanCardHolder;
@@ -105,6 +110,7 @@ public final class ScanCardRequest implements Parcelable {
         this.mManualInputButtonLabel = manualInputButtonLabel;
         this.mMainColor = mainColor;
         this.mBottomHint = bottomHint;
+        this.mWatermarkEnabled = watermarkEnabled;
     }
 
     public boolean isVibrationEnabled() {
@@ -143,6 +149,10 @@ public final class ScanCardRequest implements Parcelable {
         return mBottomHint;
     }
 
+    public boolean isWatermarkEnabled() {
+        return mWatermarkEnabled;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -155,6 +165,7 @@ public final class ScanCardRequest implements Parcelable {
         if (mScanCardHolder != that.mScanCardHolder) return false;
         if (mGrabCardImage != that.mGrabCardImage) return false;
         if (mMainColor != that.mMainColor) return false;
+        if (mWatermarkEnabled != that.mWatermarkEnabled) return false;
         if (!Objects.equals(mHint, that.mHint)) return false;
         if (!Objects.equals(mTitle, that.mTitle)) return false;
         if (!Objects.equals(mManualInputButtonLabel, that.mManualInputButtonLabel))
@@ -173,6 +184,7 @@ public final class ScanCardRequest implements Parcelable {
         result = 31 * result + (mManualInputButtonLabel != null ? mManualInputButtonLabel.hashCode() : 0);
         result = 31 * result + mMainColor;
         result = 31 * result + (mBottomHint != null ? mBottomHint.hashCode() : 0);
+        result = 31 * result + (mWatermarkEnabled ? 1 : 0);
         return result;
     }
 }

@@ -53,15 +53,30 @@ extern "C" {
         }
 
         FILE *dstFile = fopen(path.c_str(), "wb");
-        if (dstFile) {
-            char buffer[32768];
-            int len;
-            while ((len = gzread(srcFile, buffer, sizeof(buffer))) > 0) {
-                fwrite(buffer, 1, len, dstFile);
-            }
-            fclose(dstFile);
+        if (!dstFile) {
+            gzclose(srcFile);
+            return;
         }
+
+        bool success = true;
+        char buffer[32768];
+        int len;
+        while ((len = gzread(srcFile, buffer, sizeof(buffer))) > 0) {
+            if (fwrite(buffer, 1, len, dstFile) != (size_t)len) {
+                success = false;
+                break;
+            }
+        }
+        if (len < 0) {
+            success = false;
+        }
+
+        fclose(dstFile);
         gzclose(srcFile);
+
+        if (!success) {
+            remove(path.c_str());
+        }
     }
 
     static jboolean GetJStringContent(JNIEnv *AEnv, jstring AStr, std::string &ARes) {
@@ -71,9 +86,12 @@ extern "C" {
             return JNI_FALSE;
         }
 
-        const char *s = AEnv->GetStringUTFChars(AStr,NULL);
-        ARes=s;
-        AEnv->ReleaseStringUTFChars(AStr,s);
+        const char *s = AEnv->GetStringUTFChars(AStr, NULL);
+        if (s == nullptr) {
+            return JNI_FALSE;
+        }
+        ARes = s;
+        AEnv->ReleaseStringUTFChars(AStr, s);
         return JNI_TRUE;
     }
 
@@ -91,32 +109,32 @@ extern "C" {
         env->SetIntField(jRectDst, bottomFieldID, cvRect.y + cvRect.width);
     }
 
-    static inline Lens24RecognizerOrientation getFromJOrientation(int jWorkAreaOrientation) {
+    static inline Lens24Orientation getFromJOrientation(int jWorkAreaOrientation) {
         switch (jWorkAreaOrientation) {
             case 1 :
-                return Lens24RecognizerOrientationPortrait; // WORK_AREA_ORIENTATION_PORTRAIT
+                return Lens24OrientationPortrait; // WORK_AREA_ORIENTATION_PORTRAIT
             case 2 :
-                return Lens24RecognizerOrientationPortraitUpsideDown; // WORK_AREA_ORIENTATION_PORTRAIT_UPSIDE_DOWN
+                return Lens24OrientationPortraitUpsideDown; // WORK_AREA_ORIENTATION_PORTRAIT_UPSIDE_DOWN
             case 3 :
-                return Lens24RecognizerOrientationLandscapeRight; // WORK_AREA_ORIENTATION_LANDSCAPE_RIGHT
+                return Lens24OrientationLandscapeRight; // WORK_AREA_ORIENTATION_LANDSCAPE_RIGHT
             case 4 :
-                return Lens24RecognizerOrientationLandscapeLeft; // WORK_AREA_ORIENTATION_LANDSCAPE_LEFT
+                return Lens24OrientationLandscapeLeft; // WORK_AREA_ORIENTATION_LANDSCAPE_LEFT
             default:
-                return Lens24RecognizerOrientationUnknown;
+                return Lens24OrientationUnknown;
         }
     }
 
-    static inline const char *woOrientationName(Lens24RecognizerOrientation v) {
+    static inline const char *woOrientationName(Lens24Orientation v) {
         switch (v) {
-            case Lens24RecognizerOrientationPortrait:
+            case Lens24OrientationPortrait:
                 return "Portrait";
-            case Lens24RecognizerOrientationPortraitUpsideDown:
+            case Lens24OrientationPortraitUpsideDown:
                 return "Portrait Upside-down";
-            case Lens24RecognizerOrientationLandscapeRight:
+            case Lens24OrientationLandscapeRight:
                 return "Landscape right";
-            case Lens24RecognizerOrientationLandscapeLeft:
+            case Lens24OrientationLandscapeLeft:
                 return "Landscape left";
-            case Lens24RecognizerOrientationUnknown:
+            case Lens24OrientationUnknown:
             default:
                 return "Unknown";
         }
@@ -124,51 +142,58 @@ extern "C" {
 
     JNIEXPORT void JNICALL
     Java_lens24_ndk_RecognitionCoreNdk_nativeSetDataPath(JNIEnv *env, jobject instance,
-                                                                   jstring path_) {
+                                                                   jstring path_, jint recognitionMode) {
         std::string stdPath;
 
         if (!GetJStringContent(env, path_, stdPath)) return;
+        if (g_core == nullptr) return;
 
         stdPath += "/";
 
-        UnzipFile(stdPath + "NumberRecognition/NumberRecognition.caffemodel");
-        g_core->SetPathNumberRecognitionStruct(stdPath + "NumberRecognition/NumberRecognition.prototxt");
-        g_core->SetPathNumberRecognitionModel(stdPath + "NumberRecognition/NumberRecognition.caffemodel");
+        if (recognitionMode & Lens24ModeNumber) {
+            UnzipFile(stdPath + "NumberRecognition/NumberRecognition.caffemodel");
+            g_core->SetPathNumberRecognitionStruct(stdPath + "NumberRecognition/NumberRecognition.prototxt");
+            g_core->SetPathNumberRecognitionModel(stdPath + "NumberRecognition/NumberRecognition.caffemodel");
 
-        UnzipFile(stdPath + "NumberLocalization/loc_x.caffemodel");
-        g_core->SetPathNumberLocalizationXModel(stdPath + "NumberLocalization/loc_x.caffemodel");
-        g_core->SetPathNumberLocalizationXStruct(stdPath + "NumberLocalization/loc_x.prototxt");
+            UnzipFile(stdPath + "NumberLocalization/loc_x.caffemodel");
+            g_core->SetPathNumberLocalizationXModel(stdPath + "NumberLocalization/loc_x.caffemodel");
+            g_core->SetPathNumberLocalizationXStruct(stdPath + "NumberLocalization/loc_x.prototxt");
 
-        UnzipFile(stdPath + "NumberLocalization/loc_y.caffemodel");
-        g_core->SetPathNumberLocalizationYModel(stdPath + "NumberLocalization/loc_y.caffemodel");
-        g_core->SetPathNumberLocalizationYStruct(stdPath + "NumberLocalization/loc_y.prototxt");
+            UnzipFile(stdPath + "NumberLocalization/loc_y.caffemodel");
+            g_core->SetPathNumberLocalizationYModel(stdPath + "NumberLocalization/loc_y.caffemodel");
+            g_core->SetPathNumberLocalizationYStruct(stdPath + "NumberLocalization/loc_y.prototxt");
+        }
 
-        UnzipFile(stdPath + "DateRecognition/DateRecognition.caffemodel");
-        g_core->SetPathDateRecognitionModel(stdPath + "DateRecognition/DateRecognition.caffemodel");
-        g_core->SetPathDateRecognitionStruct(stdPath + "DateRecognition/DateRecognition.prototxt");
+        if (recognitionMode & Lens24ModeDate) {
+            UnzipFile(stdPath + "DateRecognition/DateRecognition.caffemodel");
+            g_core->SetPathDateRecognitionModel(stdPath + "DateRecognition/DateRecognition.caffemodel");
+            g_core->SetPathDateRecognitionStruct(stdPath + "DateRecognition/DateRecognition.prototxt");
 
-        UnzipFile(stdPath + "DateLocalization/DateLocalizationL0.caffemodel");
-        g_core->SetPathDateLocalization0Model(stdPath + "DateLocalization/DateLocalizationL0.caffemodel");
-        g_core->SetPathDateLocalization0Struct(stdPath + "DateLocalization/DateLocalizationL0.prototxt");
+            UnzipFile(stdPath + "DateLocalization/DateLocalizationL0.caffemodel");
+            g_core->SetPathDateLocalization0Model(stdPath + "DateLocalization/DateLocalizationL0.caffemodel");
+            g_core->SetPathDateLocalization0Struct(stdPath + "DateLocalization/DateLocalizationL0.prototxt");
 
-        UnzipFile(stdPath + "DateLocalization/DateLocalizationL1.caffemodel");
-        g_core->SetPathDateLocalization1Model(stdPath + "DateLocalization/DateLocalizationL1.caffemodel");
-        g_core->SetPathDateLocalization1Struct(stdPath + "DateLocalization/DateLocalizationL1.prototxt");
+            UnzipFile(stdPath + "DateLocalization/DateLocalizationL1.caffemodel");
+            g_core->SetPathDateLocalization1Model(stdPath + "DateLocalization/DateLocalizationL1.caffemodel");
+            g_core->SetPathDateLocalization1Struct(stdPath + "DateLocalization/DateLocalizationL1.prototxt");
 
-        UnzipFile(stdPath + "DateLocalization/cascade_date.xml");
-        g_core->SetPathDateLocalizationViola(stdPath + "DateLocalization/cascade_date.xml");
+            UnzipFile(stdPath + "DateLocalization/cascade_date.xml");
+            g_core->SetPathDateLocalizationViola(stdPath + "DateLocalization/cascade_date.xml");
+        }
 
-        UnzipFile(stdPath + "NameLocalization/NameLocalizationX.caffemodel");
-        g_core->SetPathNameLocalizationXModel(stdPath + "NameLocalization/NameLocalizationX.caffemodel");
-        g_core->SetPathNameLocalizationXStruct(stdPath + "NameLocalization/NameLocalizationX.prototxt");
+        if (recognitionMode & Lens24ModeName) {
+            UnzipFile(stdPath + "NameLocalization/NameLocalizationX.caffemodel");
+            g_core->SetPathNameLocalizationXModel(stdPath + "NameLocalization/NameLocalizationX.caffemodel");
+            g_core->SetPathNameLocalizationXStruct(stdPath + "NameLocalization/NameLocalizationX.prototxt");
 
-        UnzipFile(stdPath + "NameLocalization/cascade_name.xml");
-        g_core->SetPathNameYLocalizationViola(stdPath + "NameLocalization/cascade_name.xml");
+            UnzipFile(stdPath + "NameLocalization/cascade_name.xml");
+            g_core->SetPathNameYLocalizationViola(stdPath + "NameLocalization/cascade_name.xml");
 
-        UnzipFile(stdPath + "NameRecognition/NameSpaceCharRecognition.caffemodel");
-        g_core->SetPathNameSpaceCharModel(stdPath + "NameRecognition/NameSpaceCharRecognition.caffemodel");
-        g_core->SetPathNameSpaceCharStruct(stdPath + "NameRecognition/NameSpaceCharRecognition.prototxt");
-        g_core->SetPathNameListTxt(stdPath + "NameRecognition/names.txt");
+            UnzipFile(stdPath + "NameRecognition/NameSpaceCharRecognition.caffemodel");
+            g_core->SetPathNameSpaceCharModel(stdPath + "NameRecognition/NameSpaceCharRecognition.caffemodel");
+            g_core->SetPathNameSpaceCharStruct(stdPath + "NameRecognition/NameSpaceCharRecognition.prototxt");
+            g_core->SetPathNameListTxt(stdPath + "NameRecognition/names.txt");
+        }
     }
 
     JNIEXPORT void JNICALL
@@ -180,23 +205,21 @@ extern "C" {
         shared_ptr<ITorchDelegate> torchDelegate;
         ITorchDelegate::GetInstance(torchDelegate, env);
 
-        IRecognitionCore::GetInstance(g_core, coreDelegate, torchDelegate);
-
-        g_core->SetRecognitionMode((Lens24RecognizerMode) (Lens24RecognizerModeNumber
-                                                           | Lens24RecognizerModeName
-                                                           | Lens24RecognizerModeDate));
+        IRecognitionCore::GetInstance(g_core, coreDelegate, torchDelegate, PROCESS_FRAME_WIDTH);
     }
 
     JNIEXPORT void JNICALL
     Java_lens24_ndk_RecognitionCoreNdk_nativeSetRecognitionMode(JNIEnv *env,
                                                                                       jobject instance,
                                                                                       jint recognitionMode) {
-        g_core->SetRecognitionMode((Lens24RecognizerMode)recognitionMode);
+        if (g_core == nullptr) return;
+        g_core->SetRecognitionMode((Lens24Mode)recognitionMode);
     }
 
     JNIEXPORT void JNICALL
     Java_lens24_ndk_RecognitionCoreNdk_nativeDeploy(JNIEnv *env,
                                                                        jobject instance) {
+        if (g_core == nullptr) return;
         g_core->Deploy();
     }
 
@@ -204,6 +227,7 @@ extern "C" {
     Java_lens24_ndk_RecognitionCoreNdk_nativeSetOrientation(JNIEnv *env,
                                                                             jobject instance,
                                                                             jint cardRectOrientation) {
+        if (g_core == nullptr) return;
         LOGI("nativeSetOrientation() orientation: %s", woOrientationName(getFromJOrientation(cardRectOrientation)));
         g_core->SetOrientation(getFromJOrientation(cardRectOrientation));
     }
@@ -215,6 +239,7 @@ extern "C" {
                                                                          jint frameHeight,
                                                                          jint captureAreaWidth,
                                                                          jobject dstRect) {
+        if (g_core == nullptr) return;
         LOGI("nativeCalcWorkingArea() size: %ux%u, width: %u", frameWidth, frameHeight, captureAreaWidth);
         Rect rect = g_core->CalcWorkingArea(cv::Size(frameWidth, frameHeight), captureAreaWidth);
         setRect(env, rect, dstRect);
@@ -222,18 +247,22 @@ extern "C" {
 
     JNIEXPORT void JNICALL
     Java_lens24_ndk_RecognitionCoreNdk_nativeDestroy(JNIEnv *env, jclass type) {
-        g_core = nullptr;
+        if (g_core != nullptr) {
+            g_core.reset();
+        }
     }
 
     JNIEXPORT void JNICALL
     Java_lens24_ndk_RecognitionCoreNdk_nativeResetResult(JNIEnv *env,
                                                                          jobject instance) {
+        if (g_core == nullptr) return;
         g_core->ResetResult();
     }
 
     JNIEXPORT void JNICALL
     Java_lens24_ndk_RecognitionCoreNdk_nativeSetIdle(JNIEnv *env, jobject instance,
                                                                      jboolean idle) {
+        if (g_core == nullptr) return;
         g_core->SetIdle(idle);
 
     }
@@ -241,6 +270,7 @@ extern "C" {
     JNIEXPORT jboolean JNICALL
     Java_lens24_ndk_RecognitionCoreNdk_nativeIsIdle(JNIEnv *env,
                                                                     jobject instance) {
+        if (g_core == nullptr) return JNI_FALSE;
         return (jboolean) g_core->IsIdle();
     }
 
@@ -248,6 +278,7 @@ extern "C" {
     Java_lens24_ndk_RecognitionCoreNdk_nativeSetTorchStatus(JNIEnv *env,
                                                                             jobject instance,
                                                                             jboolean isTurnedOn) {
+        if (g_core == nullptr) return;
         g_core->SetTorchStatus(isTurnedOn);
     }
 
@@ -262,6 +293,9 @@ extern "C" {
 
         DetectedLineFlags lineFlags = DetectedLineNoneFlag;
         uint8_t *buffer = (uint8_t *)env->GetByteArrayElements(buffer_, NULL);
+        if (buffer == nullptr) {
+            return (jint) lineFlags;
+        }
 
         size_t src_wh = (size_t) (src_width * src_height);
 
@@ -283,15 +317,38 @@ extern "C" {
         //Mat frameMatY = cv::Mat(1280, 720, CV_8UC1, frame_tmp_y);
         //imwrite("/sdcard/1.png", frameMatY);
 
+        if (g_core == nullptr) {
+            env->ReleaseByteArrayElements(buffer_, (jbyte *) buffer, 0);
+            return (jint) lineFlags;
+        }
+
         try {
             g_core->ProcessFrame(lineFlags,
                                  frame_tmp_y,
                                  frame_tmp_uv,
                                  dst_wh,
-                                 dst_wh / 2
-            );
+                                 dst_wh / 2,
+                                 (int)dst_width,
+                                 Lens24PixelFormat::I420);
         } catch (...) {
             env->ThrowNew(env->FindClass("java/lang/Exception"), "ProcessFrame() error");
+        }
+
+        jclass dumpClass = env->FindClass("lens24/debug/Lens24FrameDump");
+        if (dumpClass != nullptr) {
+            jmethodID isEnabled = env->GetStaticMethodID(dumpClass, "isEnabled", "()Z");
+            jmethodID dump = env->GetStaticMethodID(dumpClass, "dumpPortraitI420",
+                    "(Landroid/content/Context;[B[BII)V");
+            if (isEnabled != nullptr && dump != nullptr && env->CallStaticBooleanMethod(dumpClass, isEnabled)) {
+                jbyteArray jy = env->NewByteArray((jsize)dst_wh);
+                jbyteArray juv = env->NewByteArray((jsize)(dst_wh / 2));
+                env->SetByteArrayRegion(jy, 0, (jsize)dst_wh, (const jbyte *)frame_tmp_y);
+                env->SetByteArrayRegion(juv, 0, (jsize)(dst_wh / 2), (const jbyte *)frame_tmp_uv);
+                env->CallStaticVoidMethod(dumpClass, dump, nullptr, jy, juv, (jint)dst_width, (jint)dst_height);
+                env->DeleteLocalRef(jy);
+                env->DeleteLocalRef(juv);
+            }
+            env->DeleteLocalRef(dumpClass);
         }
 
         env->ReleaseByteArrayElements(buffer_, (jbyte *) buffer, 0);

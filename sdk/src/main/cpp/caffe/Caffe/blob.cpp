@@ -1,5 +1,10 @@
 #include <climits>
+#include <cmath>
+#include <limits>
+#include <string>
 #include <vector>
+
+#include <google/protobuf/unknown_field_set.h>
 
 #include "caffe/blob.hpp"
 #include "caffe/common.hpp"
@@ -7,6 +12,65 @@
 #include "caffe/util/math_functions.hpp"
 
 namespace caffe {
+
+namespace {
+
+float FP16BitsToFloat(uint16_t h) {
+  const uint16_t sign = (h >> 15) & 0x1;
+  const uint16_t exp = (h >> 10) & 0x1f;
+  const uint16_t frac = h & 0x3ff;
+  if (exp == 0) {
+    if (frac == 0) {
+      return sign ? -0.f : 0.f;
+    }
+    const float val = (frac / 1024.f) * std::ldexp(1.f, -14);
+    return sign ? -val : val;
+  }
+  if (exp == 31) {
+    return frac ? std::numeric_limits<float>::quiet_NaN()
+                : (sign ? -std::numeric_limits<float>::infinity()
+                        : std::numeric_limits<float>::infinity());
+  }
+  const float val = (1.f + frac / 1024.f) * std::ldexp(1.f, exp - 15);
+  return sign ? -val : val;
+}
+
+bool LoadFp16WeightsFromUnknown(const BlobProto& proto, int count,
+                                float* data_vec) {
+  const google::protobuf::UnknownFieldSet& unknown = proto.unknown_fields();
+  for (int i = 0; i < unknown.field_count(); ++i) {
+    const google::protobuf::UnknownField& field = unknown.field(i);
+    if (field.number() != 8 ||
+        field.type() != google::protobuf::UnknownField::TYPE_LENGTH_DELIMITED) {
+      continue;
+    }
+    const std::string& fp16 = field.length_delimited();
+    CHECK_EQ(count * 2, static_cast<int>(fp16.size()))
+        << "fp16_data size mismatch";
+    for (int j = 0; j < count; ++j) {
+      const uint16_t bits =
+          static_cast<uint16_t>(static_cast<unsigned char>(fp16[j * 2])) |
+          (static_cast<uint16_t>(static_cast<unsigned char>(fp16[j * 2 + 1]))
+           << 8);
+      data_vec[j] = FP16BitsToFloat(bits);
+    }
+    return true;
+  }
+  return false;
+}
+
+template <typename Dtype>
+bool TryLoadFp16Weights(const BlobProto& proto, int count, Dtype* data_vec) {
+  return false;
+}
+
+template <>
+bool TryLoadFp16Weights<float>(const BlobProto& proto, int count,
+                               float* data_vec) {
+  return LoadFp16WeightsFromUnknown(proto, count, data_vec);
+}
+
+}  // namespace
 
 template <typename Dtype>
 void Blob<Dtype>::Reshape(const int num, const int channels, const int height,
@@ -455,8 +519,15 @@ void Blob<Dtype>::FromProto(const BlobProto& proto, bool reshape) {
   }
   // copy data
   Dtype* data_vec = mutable_cpu_data();
-  for (int i = 0; i < count_; ++i) {
-    data_vec[i] = proto.data(i);
+  if (proto.data_size() > 0) {
+    CHECK_EQ(proto.data_size(), count_);
+    for (int i = 0; i < count_; ++i) {
+      data_vec[i] = proto.data(i);
+    }
+  } else if (TryLoadFp16Weights(proto, count_, data_vec)) {
+    // loaded from Lens24 fp16_data (protobuf field 8)
+  } else {
+    CHECK_EQ(count_, 0) << "blob has no weights in data or fp16_data";
   }
   if (proto.diff_size() > 0) {
     Dtype* diff_vec = mutable_cpu_diff();

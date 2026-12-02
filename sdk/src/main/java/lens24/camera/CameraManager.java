@@ -1,17 +1,33 @@
 package lens24.camera;
 
 import android.content.Context;
-import android.graphics.ImageFormat;
 import android.graphics.SurfaceTexture;
-import android.hardware.Camera;
 import android.util.Log;
-import android.view.Display;
-import android.view.WindowManager;
-
-import java.io.IOException;
-import java.util.List;
+import android.util.Size;
+import android.view.Surface;
+import android.os.Looper;
 
 import androidx.annotation.Nullable;
+import androidx.camera.core.Camera;
+import androidx.camera.core.CameraSelector;
+import androidx.camera.core.ImageAnalysis;
+import androidx.camera.core.Preview;
+import androidx.camera.core.SurfaceRequest;
+import androidx.camera.core.resolutionselector.ResolutionSelector;
+import androidx.camera.core.resolutionselector.ResolutionStrategy;
+import androidx.camera.lifecycle.ProcessCameraProvider;
+import androidx.core.content.ContextCompat;
+import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.LifecycleOwner;
+import androidx.lifecycle.LifecycleRegistry;
+
+import com.google.common.util.concurrent.ListenableFuture;
+
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicReference;
+
 import lens24.ndk.RecognitionCore;
 import lens24.ndk.TorchStatusListener;
 import lens24.utils.Constants;
@@ -21,12 +37,25 @@ class CameraManager {
     private static final boolean DBG = Constants.DEBUG;
     private static final String TAG = "RenderNCamThreadCamera";
 
+    private static final Size PREVIEW_SIZE = new Size(1280, 720);
+
     private final Context mAppContext;
 
     private final RecognitionCore mRecognitionCore;
 
+    private final CameraLifecycle mCameraLifecycle = new CameraLifecycle();
+
     @Nullable
     private Camera mCamera;
+
+    @Nullable
+    private ProcessCameraProvider mCameraProvider;
+
+    @Nullable
+    private Preview mPreview;
+
+    @Nullable
+    private ImageAnalysis mImageAnalysis;
 
     private AutoFocusManager mAutoFocusManager;
 
@@ -38,13 +67,24 @@ class CameraManager {
 
     private ProcessFrameThread.Callbacks mProcessFrameCallbacks;
 
-    private volatile Camera.PreviewCallback mSnapNextFrameCallback;
-
     private boolean mIsResumed;
 
     private boolean mIsProcessFramesActive;
 
     private final TorchStatusListener mTorchStatusListener;
+
+    @Nullable
+    private SurfaceTexture mPreviewSurfaceTexture;
+
+    private final Executor mAnalysisExecutor = Executors.newSingleThreadExecutor();
+
+    private final Executor mMainExecutor;
+
+    private boolean mIsBound;
+
+    private int mBoundPreviewWidth;
+
+    private int mBoundPreviewHeight;
 
     public CameraManager(Context context) {
         this(context, null);
@@ -56,39 +96,51 @@ class CameraManager {
         mIsResumed = true;
         mIsProcessFramesActive = true;
         mTorchStatusListener = torchStatusListener;
-    }
-
-    @Nullable
-    public Camera getCamera() {
-        return mCamera;
+        mMainExecutor = ContextCompat.getMainExecutor(mAppContext);
     }
 
     public synchronized boolean isOpen() {
         return mCamera != null;
     }
 
-    public Camera.Size getCurrentPreviewSize() {
-        if (mCamera == null) return null;
-        Camera.Parameters parameters = mCamera.getParameters();
-        return parameters.getPreviewSize();
+    public lens24.utils.Size getCurrentPreviewSize() {
+        if (mBoundPreviewWidth > 0 && mBoundPreviewHeight > 0) {
+            return new lens24.utils.Size(mBoundPreviewWidth, mBoundPreviewHeight);
+        }
+        return CameraUtils.CAMERA_RESOLUTION.size;
     }
 
     public int getSensorOrientation() {
-        return CameraUtils.getBackCameraSensorOrientation();
+        return CameraUtils.getBackCameraSensorOrientation(mAppContext);
     }
 
     public int calculateDataRotation() {
-        Display display = ((WindowManager)mAppContext.getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay();
-        return CameraUtils.getBackCameraDataRotation(display);
+        return CameraUtils.getBackCameraDataRotation(mAppContext);
+    }
+
+    public CameraCapabilities getCameraCapabilities() {
+        boolean flashSupported = mCamera != null && mCamera.getCameraInfo().hasFlashUnit();
+        lens24.utils.Size size = getCurrentPreviewSize();
+        return new CameraCapabilities(size.width, size.height, flashSupported);
     }
 
     public synchronized void openCamera() throws Exception {
-        if (mCamera != null) releaseCamera();
+        if (mCamera != null) {
+            releaseCamera();
+        }
         openCameraInternal();
 
-        mAutoFocusManager = new AutoFocusManager(mCamera, mFocusCallbacks);
+        if (mCamera == null) {
+            throw new RecognitionUnavailableException(RecognitionUnavailableException.ERROR_CAMERA_NOT_SUPPORTED);
+        }
+
+        mAutoFocusManager = new AutoFocusManager(mAppContext, mCamera.getCameraControl(), mFocusCallbacks);
         syncAutofocusManager();
-        mTorchManager = new TorchManager(mRecognitionCore, mCamera, mTorchStatusListener);
+        mTorchManager = new TorchManager(
+                mRecognitionCore,
+                mCamera.getCameraControl(),
+                mCamera.getCameraInfo(),
+                mTorchStatusListener);
         syncTorchManager();
 
         syncProcessThread(true);
@@ -107,13 +159,12 @@ class CameraManager {
             mTorchManager.destroy();
             mTorchManager = null;
         }
-        if (mCamera != null) {
-            // release the camera for other applications
-            mCamera.setPreviewCallbackWithBuffer(null);
-            mCamera.stopPreview();
-            mCamera.release();
-            mCamera = null;
-        }
+
+        unbindCamera();
+        mPreviewSurfaceTexture = null;
+        mCamera = null;
+        mPreview = null;
+        mImageAnalysis = null;
     }
 
     public void setAutoFocusCallbacks(AutoFocusManager.FocusMoveCallback callback) {
@@ -139,6 +190,7 @@ class CameraManager {
         if (DBG) Log.d(TAG, "pause()");
         if (!mIsResumed) return;
         mIsResumed = false;
+        setLifecycleStateOnMainThread(Lifecycle.State.STARTED);
         syncAutofocusManager();
         syncTorchManager();
         syncProcessThread(false);
@@ -148,6 +200,7 @@ class CameraManager {
         if (DBG) Log.d(TAG, "resume(); is resumed already: " + mIsResumed);
         if (mIsResumed) return;
         mIsResumed = true;
+        setLifecycleStateOnMainThread(Lifecycle.State.RESUMED);
         syncAutofocusManager();
         syncTorchManager();
         syncProcessThread(false);
@@ -170,56 +223,156 @@ class CameraManager {
         syncProcessThread(false);
     }
 
-    void startPreview(SurfaceTexture texture) throws IOException, RuntimeException {
-        if (DBG) Log.d(TAG, "startPreview() called with: " +  "texture = [" + texture + "]");
+    void updateDisplayRotation() {
+        final Preview preview = mPreview;
+        if (preview == null) {
+            return;
+        }
+        final int rotation = getDisplayRotation();
         try {
-            if (mCamera != null) {
-                mCamera.setPreviewTexture(texture);
-                mCamera.startPreview();
-            } else {
-                if (DBG) Log.e(TAG, "Camera is not opened. Skip startPreview()");
+            runOnMainThreadAndWait(() -> preview.setTargetRotation(rotation));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    void startPreview(SurfaceTexture texture) {
+        if (DBG) Log.d(TAG, "startPreview() called with: " + "texture = [" + texture + "]");
+        if (mCamera == null) {
+            if (DBG) Log.e(TAG, "Camera is not opened. Skip startPreview()");
+            return;
+        }
+        mPreviewSurfaceTexture = texture;
+        final Preview preview = mPreview;
+        if (preview != null) {
+            try {
+                runOnMainThreadAndWait(() -> preview.setSurfaceProvider(this::providePreviewSurface));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
             }
-        } catch (IOException | RuntimeException e) {
+        }
+    }
+
+    private void providePreviewSurface(SurfaceRequest request) {
+        if (mPreviewSurfaceTexture == null) {
+            request.willNotProvideSurface();
+            return;
+        }
+        final Size resolution = request.getResolution();
+        mBoundPreviewWidth = resolution.getWidth();
+        mBoundPreviewHeight = resolution.getHeight();
+        mPreviewSurfaceTexture.setDefaultBufferSize(mBoundPreviewWidth, mBoundPreviewHeight);
+        if (DBG) {
+            Log.d(TAG, "providePreviewSurface: " + mBoundPreviewWidth + "x" + mBoundPreviewHeight);
+        }
+        Surface surface = new Surface(mPreviewSurfaceTexture);
+        request.provideSurface(surface, mMainExecutor, result -> surface.release());
+    }
+
+    private int getDisplayRotation() {
+        return OrientationHelper.getDisplayRotation(mAppContext);
+    }
+
+    private void openCameraInternal() throws Exception {
+        CameraUtils.generateBestCameraPreviewSize(mAppContext);
+        if (!CameraUtils.isCameraSupportedBlocking(mAppContext)) {
+            throw new RecognitionUnavailableException(RecognitionUnavailableException.ERROR_CAMERA_NOT_SUPPORTED);
+        }
+
+        try {
+            ListenableFuture<ProcessCameraProvider> providerFuture =
+                    ProcessCameraProvider.getInstance(mAppContext);
+            final ProcessCameraProvider provider = providerFuture.get();
+
+            runOnMainThreadAndWait(() -> {
+                mCameraProvider = provider;
+
+                ResolutionSelector resolutionSelector = new ResolutionSelector.Builder()
+                        .setResolutionStrategy(new ResolutionStrategy(
+                                PREVIEW_SIZE,
+                                ResolutionStrategy.FALLBACK_RULE_NONE))
+                        .build();
+
+                mPreview = new Preview.Builder()
+                        .setResolutionSelector(resolutionSelector)
+                        .setTargetRotation(getDisplayRotation())
+                        .build();
+                mPreview.setSurfaceProvider(this::providePreviewSurface);
+
+                mImageAnalysis = new ImageAnalysis.Builder()
+                        .setResolutionSelector(resolutionSelector)
+                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                        .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
+                        .build();
+
+                mCameraLifecycle.registry.setCurrentState(Lifecycle.State.CREATED);
+                mCameraLifecycle.registry.setCurrentState(Lifecycle.State.STARTED);
+                mCameraLifecycle.registry.setCurrentState(Lifecycle.State.RESUMED);
+
+                mCameraProvider.unbindAll();
+                mCamera = mCameraProvider.bindToLifecycle(
+                        mCameraLifecycle,
+                        CameraSelector.DEFAULT_BACK_CAMERA,
+                        mPreview,
+                        mImageAnalysis);
+                mIsBound = true;
+            });
+        } catch (Exception e) {
+            if (DBG) Log.e(TAG, "openCamera() error: ", e);
             releaseCamera();
             throw e;
         }
     }
 
-
-    private void openCameraInternal() throws Exception {
-        if (mCamera != null) releaseCamera();
-
-        try {
-            mCamera = Camera.open();
-
-            CameraUtils.NativeSupportedSize supportedSize;
-
-            Camera.Parameters parameters = mCamera.getParameters();
-            List<Camera.Size> supportedPreviewSizes = parameters.getSupportedPreviewSizes();
-            supportedSize = CameraUtils.findBestCameraSupportedSize(supportedPreviewSizes);
-            if (supportedSize == CameraUtils.NativeSupportedSize.RESOLUTION_NO_CAMERA) {
-                throw new RecognitionUnavailableException(RecognitionUnavailableException.ERROR_CAMERA_NOT_SUPPORTED);
+    private void runOnMainThreadAndWait(Runnable action) throws InterruptedException {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            action.run();
+            return;
+        }
+        final CountDownLatch latch = new CountDownLatch(1);
+        final AtomicReference<Exception> error = new AtomicReference<>();
+        mMainExecutor.execute(() -> {
+            try {
+                action.run();
+            } catch (Exception e) {
+                error.set(e);
+            } finally {
+                latch.countDown();
             }
+        });
+        latch.await();
+        if (error.get() != null) {
+            if (error.get() instanceof RuntimeException) {
+                throw (RuntimeException) error.get();
+            }
+            throw new RuntimeException(error.get());
+        }
+    }
 
-            assert supportedSize != null;
-            parameters.setPreviewSize(supportedSize.size.width, supportedSize.size.height);
-            parameters.setPreviewFormat(ImageFormat.YV12);
-            CameraConfigurationUtils.setBestExposure(parameters, false);
+    private void setLifecycleStateOnMainThread(Lifecycle.State state) {
+        mMainExecutor.execute(() -> mCameraLifecycle.registry.setCurrentState(state));
+    }
 
-            CameraConfigurationUtils.initWhiteBalance(parameters);
-            CameraConfigurationUtils.initAutoFocus(parameters);
+    private void unbindCamera() {
+        if (mCameraProvider == null) {
+            mIsBound = false;
+            return;
+        }
 
-            // parameters.setRecordingHint(true);
-            CameraConfigurationUtils.setMetering(parameters);
+        final ProcessCameraProvider provider = mCameraProvider;
+        mCameraProvider = null;
+        mIsBound = false;
 
-            mCamera.setParameters(parameters);
-
-            // if (DBG) Log.v(TAG, "Camera parameters: " + mCamera.getParameters().flatten().replace(";", "; "));
-        } catch (Exception e) {
-            // Something bad happened
-            if (DBG) Log.e(TAG, "startCamera() error: ", e);
-            releaseCamera();
-            throw e;
+        Runnable unbind = () -> {
+            provider.unbindAll();
+            mCameraLifecycle.registry.setCurrentState(Lifecycle.State.DESTROYED);
+        };
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            unbind.run();
+        } else {
+            // Must not block the render thread here: ScanManager.onPause() joins the render
+            // thread on the main thread while unbind must run on the main looper.
+            mMainExecutor.execute(unbind);
         }
     }
 
@@ -260,12 +413,12 @@ class CameraManager {
     }
 
     private synchronized void startProcessThread() {
-        if (mCamera == null) {
+        if (mCamera == null || mImageAnalysis == null) {
             if (DBG) Log.e(TAG, "Camera is not opened. Skip startProcessThread()");
             return;
         }
         stopProcessThread();
-        mProcessThread = new ProcessFrameThread(mAppContext, mCamera, new ProcessFrameThread.Callbacks() {
+        mProcessThread = new ProcessFrameThread(mAppContext, new ProcessFrameThread.Callbacks() {
             @Override
             public void onFrameProcessed(int newBorders) {
                 if (mProcessFrameCallbacks != null) mProcessFrameCallbacks.onFrameProcessed(newBorders);
@@ -274,7 +427,6 @@ class CameraManager {
 
             @Override
             public void onFpsReport(String report) {
-                //if (DBG) Log.v(TAG, report);
                 if (mProcessFrameCallbacks != null) mProcessFrameCallbacks.onFpsReport(report);
 
             }
@@ -282,31 +434,47 @@ class CameraManager {
         mProcessThread.start();
 
         final ProcessFrameThread thread = mProcessThread;
-        mCamera.setPreviewCallbackWithBuffer(new Camera.PreviewCallback() {
-            Camera.PreviewCallback singleFrameCallback;
-            @Override
-            public void onPreviewFrame(byte[] data, Camera camera) {
-                if (mCamera == null) return;
-                if (DBG) {
-                    singleFrameCallback = mSnapNextFrameCallback;
-                    mSnapNextFrameCallback = null;
-                    if (singleFrameCallback != null) singleFrameCallback.onPreviewFrame(data, camera);
-                }
-                thread.processFrame(data);
+        mImageAnalysis.setAnalyzer(mAnalysisExecutor, image -> {
+            if (!mIsProcessFramesActive || !mIsResumed) {
+                image.close();
+                return;
+            }
+            try {
+                byte[] yv12 = YuvUtils.imageToYv12(image);
+                thread.processFrame(yv12);
+            } finally {
+                image.close();
             }
         });
-        Camera.Size size = mCamera.getParameters().getPreviewSize();
-        for (int i = 0; i < 3; ++i) {
-            mCamera.addCallbackBuffer(new byte[size.width * size.height * 3 / 2]);
-        }
     }
+
+    private static final long PROCESS_THREAD_JOIN_TIMEOUT_MS = 2000;
 
     private synchronized void stopProcessThread() {
         if (DBG) Log.d(TAG, "stopProcessThread()");
-        if (mProcessThread != null) {
-            mProcessThread.setActive(false);
-            mProcessThread = null;
-            if (mCamera != null) mCamera.setPreviewCallbackWithBuffer(null);
+        if (mProcessThread == null) return;
+
+        final ProcessFrameThread thread = mProcessThread;
+        mProcessThread = null;
+        if (mImageAnalysis != null) {
+            mImageAnalysis.clearAnalyzer();
+        }
+        thread.setActive(false);
+        try {
+            thread.join(PROCESS_THREAD_JOIN_TIMEOUT_MS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            if (DBG) Log.w(TAG, "Interrupted while waiting for ProcessFrameThread to stop", e);
+        }
+    }
+
+    private static final class CameraLifecycle implements LifecycleOwner {
+
+        final LifecycleRegistry registry = new LifecycleRegistry(this);
+
+        @Override
+        public Lifecycle getLifecycle() {
+            return registry;
         }
     }
 }

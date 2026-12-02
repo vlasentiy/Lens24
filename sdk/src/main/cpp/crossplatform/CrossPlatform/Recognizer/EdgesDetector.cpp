@@ -1,10 +1,3 @@
-//
-//  EdgeDetector.cpp
-//  CardRecognizer
-//
-//  Created by Vladimir Tchernitski on 11/01/16.
-//  Copyright © 2016 Vladimir Tchernitski. All rights reserved.
-//
 
 #include <Eigen>
 
@@ -12,6 +5,7 @@
 #include "canny.h"
 #include "hough.h"
 #include "IFrameStorage.h"
+#include "Utils.h"
 
 #define kIndent             30 // indent between full frame and working window |-indent-|window|-indent-|
 
@@ -24,7 +18,7 @@
 #define kVerticalAngle ((float)CV_PI)
 #define kMaxAngleDeviationAllowed ((float)(5.0f * (CV_PI / 180.0f)))
 
-CEdgesDetector::CEdgesDetector(shared_ptr<IFrameStorage> frameStorage) : _lineFlags(DetectedLineNoneFlag), _orientation(Lens24RecognizerOrientationUnknown)
+CEdgesDetector::CEdgesDetector(shared_ptr<IFrameStorage> frameStorage) : _lineFlags(DetectedLineNoneFlag), _orientation(Lens24OrientationUnknown)
 {
 }
 
@@ -38,7 +32,7 @@ Rect CEdgesDetector::GetInternalWindowRect() const
 }
 
 const Rect CEdgesDetector::CalcWorkingArea(Size frameSize, int captureAreaWidth,
-                                           Lens24RecognizerOrientation orienation)
+                                           Lens24Orientation orienation)
 {
     _orientation = orienation;
     
@@ -53,7 +47,7 @@ const Rect CEdgesDetector::CalcWorkingArea(Size frameSize, int captureAreaWidth,
     cv::Rect windowRect;
     int x, y;
     
-    if (orienation == Lens24RecognizerOrientationPortrait || orienation == Lens24RecognizerOrientationPortraitUpsideDown) {
+    if (orienation == Lens24OrientationPortrait || orienation == Lens24OrientationPortraitUpsideDown) {
         
         x = (frameSize.height - height)/2;
         y = (frameSize.width - width)/2;
@@ -74,7 +68,16 @@ const Rect CEdgesDetector::CalcWorkingArea(Size frameSize, int captureAreaWidth,
 
 const DetectedLineFlags CEdgesDetector::DetectEdges(Mat& rawFrame, vector<ParametricLine>& edges, Mat& resultFrame)
 {
-    if (_orientation == Lens24RecognizerOrientationUnknown)
+    if (_orientation == Lens24OrientationUnknown)
+        return DetectedLineNoneFlag;
+    
+    // The camera stride can differ from the geometry the window was computed for.
+    if (!CUtils::ValidateROI(rawFrame, _internalWindowRect))
+        return DetectedLineNoneFlag;
+    
+    if (_lineThickness <= 0 ||
+        _internalWindowRect.width <= _lineThickness*2 ||
+        _internalWindowRect.height <= _lineThickness*2)
         return DetectedLineNoneFlag;
     
     const Mat windowMat = rawFrame(_internalWindowRect);
@@ -98,7 +101,7 @@ const DetectedLineFlags CEdgesDetector::DetectEdges(Mat& rawFrame, vector<Parame
     ParametricLine topLine;
     if(BestLine(&topLine, topEdge, false)) {
         
-        if (_orientation == Lens24RecognizerOrientationPortrait || _orientation == Lens24RecognizerOrientationPortraitUpsideDown) {
+        if (_orientation == Lens24OrientationPortrait || _orientation == Lens24OrientationPortraitUpsideDown) {
             _lineFlags |= DetectedLineTopFlag;
         }
         else {
@@ -109,7 +112,7 @@ const DetectedLineFlags CEdgesDetector::DetectEdges(Mat& rawFrame, vector<Parame
     ParametricLine bottomLine;
     if(BestLine(&bottomLine, bottomEdge, false)) {
         
-        if (_orientation == Lens24RecognizerOrientationPortrait || _orientation == Lens24RecognizerOrientationPortraitUpsideDown) {
+        if (_orientation == Lens24OrientationPortrait || _orientation == Lens24OrientationPortraitUpsideDown) {
             _lineFlags |= DetectedLineBottomFlag;
         }
         else {
@@ -120,7 +123,7 @@ const DetectedLineFlags CEdgesDetector::DetectEdges(Mat& rawFrame, vector<Parame
     ParametricLine leftLine;
     if(BestLine(&leftLine, leftEdge, true)) {
         
-        if (_orientation == Lens24RecognizerOrientationPortrait || _orientation == Lens24RecognizerOrientationPortraitUpsideDown) {
+        if (_orientation == Lens24OrientationPortrait || _orientation == Lens24OrientationPortraitUpsideDown) {
             _lineFlags |= DetectedLineLeftFlag;
         }
         else {
@@ -131,7 +134,7 @@ const DetectedLineFlags CEdgesDetector::DetectEdges(Mat& rawFrame, vector<Parame
     ParametricLine rightLine;
     if(BestLine(&rightLine, rightEdge, true)) {
         
-        if (_orientation == Lens24RecognizerOrientationPortrait || _orientation == Lens24RecognizerOrientationPortraitUpsideDown) {
+        if (_orientation == Lens24OrientationPortrait || _orientation == Lens24OrientationPortraitUpsideDown) {
             _lineFlags |= DetectedLineRightFlag;
         }
         else {

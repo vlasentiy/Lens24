@@ -1,10 +1,3 @@
-//
-//  INeuralNetworkObjectFactory.h
-//  CardRecognizer
-//
-//  Created by Vladimir Tchernitski on 09/06/15.
-//  Copyright (c) 2015 Vladimir Tchernitski. All rights reserved.
-//
 
 #ifndef __CardRecognizer__INeuralNetworkObjectFactory__
 #define __CardRecognizer__INeuralNetworkObjectFactory__

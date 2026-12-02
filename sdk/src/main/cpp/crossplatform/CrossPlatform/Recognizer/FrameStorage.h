@@ -1,10 +1,3 @@
-//
-//  FrameStorage.h
-//  CardRecognizer
-//
-//  Created by Vladimir Tchernitski on 11/01/16.
-//  Copyright © 2016 Vladimir Tchernitski. All rights reserved.
-//
 
 #ifndef FrameStorage_h
 #define FrameStorage_h
@@ -20,19 +13,19 @@ public:
     virtual ~CFrameStorage();
     
 public:
-    
-    virtual bool SetRawFrame(const Mat& rawFrame, const vector<ParametricLine>& edges, Lens24RecognizerOrientation orientation);
+    virtual bool SetBufferSizes(size_t bufferSizeY, size_t bufferSizeUV);
+    virtual bool SetRawFrame(const Mat& rawFrame, const vector<ParametricLine>& edges, Lens24Orientation orientation);
     
     virtual bool NormalizeMatrix(const Mat& matrix, const vector<ParametricLine>& edges, Mat& resultMatrix);
     
-    virtual void SetRawY(const void* rawY, const void* rawUV, const vector<ParametricLine>& edges, Lens24RecognizerOrientation orientation);
+    virtual void SetRawY(const void* rawY, const void* rawUV, const vector<ParametricLine>& edges, Lens24Orientation orientation);
     
     virtual bool GetCurrentFrame(Mat& mat);
     virtual void PopFrame();
     virtual const void* GetUVMat();
     virtual const void* GetYMat();
     virtual const vector<ParametricLine> GetEdges();
-    virtual const Lens24RecognizerOrientation GetYUVOrientation();
+    virtual const Lens24Orientation GetYUVOrientation();
 
 private:
     
@@ -46,14 +39,14 @@ private:
     Mat _frame;
     vector<ParametricLine> _edges;
     
-    void *_bufferY;
-    size_t _bufferSizeY;
+    void *_bufferY = nullptr;
+    size_t _bufferSizeY = 0;
     
-    void *_bufferUV;
-    size_t _bufferSizeUV;
+    void *_bufferUV = nullptr;
+    size_t _bufferSizeUV = 0;
     
-    Lens24RecognizerOrientation _grayOrientation;
-    Lens24RecognizerOrientation _yuvOrientation;
+    Lens24Orientation _grayOrientation;
+    Lens24Orientation _yuvOrientation;
 };
 
 #endif /* FrameStorage_hpp */

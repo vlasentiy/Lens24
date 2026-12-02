@@ -1,10 +1,3 @@
-//
-//  CaffeResult.cpp
-//  CardRecognizer
-//
-//  Created by Vladimir Tchernitski on 08/06/15.
-//  Copyright (c) 2015 Vladimir Tchernitski. All rights reserved.
-//
 
 #include "CaffeResult.h"
 
@@ -50,13 +43,19 @@ int CCaffeResult::GetMaxIndexInPossibleIndexes(const vector<int>& possibleIdxs) 
 
 void CCaffeResult::GetSecondValue(int &secondValue, float &probabilityDiff) const
 {
+    if (_rawResult.size() < 2) {
+        secondValue = -1;
+        probabilityDiff = 0.0f;
+        return;
+    }
+
     vector<pair<int,float>> res(_rawResult);
     
     sort(res.begin(), res.end(), [](const std::pair<int,float> &left, const std::pair<int,float> &right) {
         return left.second > right.second;
     });
-    secondValue = res.at(1).first;
-    probabilityDiff = res.at(1).second;
+    secondValue = res[1].first;
+    probabilityDiff = res[1].second;
 }
 
 vector<pair<int,float>> CCaffeResult::GetRawResult() const

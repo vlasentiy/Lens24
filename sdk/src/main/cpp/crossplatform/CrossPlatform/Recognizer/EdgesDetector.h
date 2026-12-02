@@ -1,10 +1,3 @@
-//
-//  EdgesDetector.h
-//  CardRecognizer
-//
-//  Created by Vladimir Tchernitski on 11/01/16.
-//  Copyright © 2016 Vladimir Tchernitski. All rights reserved.
-//
 
 #ifndef EdgesDetector_h
 #define EdgesDetector_h
@@ -24,7 +17,7 @@ public:
 
     virtual Rect GetInternalWindowRect() const;
     
-    virtual const Rect CalcWorkingArea(Size frameSize, int captureAreaWidth, Lens24RecognizerOrientation orienation);
+    virtual const Rect CalcWorkingArea(Size frameSize, int captureAreaWidth, Lens24Orientation orienation);
     virtual const DetectedLineFlags DetectEdges(Mat& rawFrame, vector<ParametricLine>& edges, Mat& resultFrame);
     
 private:
@@ -34,12 +27,12 @@ private:
     
 private:
     
-    int _lineThickness;
+    int _lineThickness = 0;
     int _lineFlags; // DetectedLineFlags
 
     Rect _internalWindowRect;
     
-    Lens24RecognizerOrientation _orientation;
+    Lens24Orientation _orientation;
 };
 
 #endif /* EdgeDetector_h */

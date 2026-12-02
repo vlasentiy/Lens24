@@ -1,0 +1,24 @@
+// Copies license notices into assets/licenses/ for AAR/APK redistribution (BSD/Apache/MIT attribution).
+
+// AGP 9+ does not allow Provider instances in sourceSets; use a resolved build directory path.
+def licenseAssetsDir = layout.buildDirectory.dir("generated/licenseAssets").get().asFile
+def licenseAssetsLicensesDir = new File(licenseAssetsDir, "licenses")
+// lens24a repo root (sdk/ or demo/ when this script is applied).
+def lens24RepoRoot = project.projectDir.parentFile
+
+tasks.register("prepareLicenseAssets", Copy) {
+    into(licenseAssetsLicensesDir)
+    from(new File(lens24RepoRoot, "LICENSE.md"))
+    from(new File(lens24RepoRoot, "LICENSE-ThirdParty.txt"))
+    if (project.name == "demo") {
+        from(project.file("LICENSE-ThirdParty-Demo.txt"))
+    }
+}
+
+android.sourceSets.named("main") {
+    assets.srcDir(licenseAssetsDir)
+}
+
+tasks.named("preBuild").configure {
+    dependsOn("prepareLicenseAssets")
+}

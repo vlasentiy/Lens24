@@ -11,6 +11,8 @@ message BlobProto {
   optional BlobShape shape = 7;
   repeated float data = 5 [packed = true];
   repeated float diff = 6 [packed = true];
+  // Packed IEEE754 binary16 weights (little-endian). Used by Lens24 FP16 assets.
+  optional bytes fp16_data = 8;
 
   // 4D dimensions -- deprecated.  Use "shape" instead.
   optional int32 num = 1 [default = 0];

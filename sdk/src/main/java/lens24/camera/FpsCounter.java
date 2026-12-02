@@ -27,6 +27,7 @@
  */
 package lens24.camera;
 
+import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
 import androidx.annotation.NonNull;
@@ -86,10 +87,8 @@ final class FpsCounter {
         if(null==sb) {
             sb = new StringBuilder();
         }
-        String fpsLastS = String.valueOf(fpsLast);
-        fpsLastS = fpsLastS.substring(0, fpsLastS.indexOf('.') + 2);
-        String fpsTotalS = String.valueOf(fpsTotal);
-        fpsTotalS = fpsTotalS.substring(0, fpsTotalS.indexOf('.') + 2);
+        String fpsLastS = formatFpsOneDecimal(fpsLast);
+        String fpsTotalS = formatFpsOneDecimal(fpsTotal);
         /* + "total: "+ fpsTotalFrames+" f, "+ fpsTotalS+ " fps, "+ fpsTotalDuration/fpsTotalFrames+" ms/f" */
         sb
                 .append(fpsTotalDuration / 1000).append(" s: ")
@@ -156,5 +155,9 @@ final class FpsCounter {
 
     public synchronized float getTotalFPS() {
         return fpsTotal;
+    }
+
+    private static String formatFpsOneDecimal(float fps) {
+        return String.format(Locale.US, "%.1f", fps);
     }
 }

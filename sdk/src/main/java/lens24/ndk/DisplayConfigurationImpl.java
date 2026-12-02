@@ -5,8 +5,8 @@ import android.annotation.SuppressLint;
 import androidx.annotation.NonNull;
 import androidx.annotation.RestrictTo;
 import androidx.annotation.VisibleForTesting;
+import android.content.Context;
 import android.util.Log;
-import android.view.Display;
 
 import lens24.sdk.BuildConfig;
 import lens24.ndk.RecognitionConstants.WorkAreaOrientation;
@@ -39,9 +39,9 @@ public class DisplayConfigurationImpl implements DisplayConfiguration {
     public DisplayConfigurationImpl() {
     }
 
-    public void setDisplayParameters(Display display) {
-        setDisplayParameters(DisplayHelper.getDisplayRotationDegrees(display),
-                DisplayHelper.naturalOrientationIsLandscape(display)
+    public void setDisplayParameters(Context context) {
+        setDisplayParameters(DisplayHelper.getDisplayRotationDegrees(context),
+                DisplayHelper.naturalOrientationIsLandscape(context)
                 );
     }
 

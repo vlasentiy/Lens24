@@ -1,10 +1,3 @@
-//
-//  Utils.h
-//  CardRecognizer
-//
-//  Created by Vladimir Tchernitski on 21/01/16.
-//  Copyright © 2016 Vladimir Tchernitski. All rights reserved.
-//
 
 #ifndef Utils_h
 #define Utils_h

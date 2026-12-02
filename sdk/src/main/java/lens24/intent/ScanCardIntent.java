@@ -7,13 +7,16 @@ import android.content.Intent;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 
+import androidx.annotation.ColorInt;
 import androidx.annotation.ColorRes;
 import androidx.annotation.IntDef;
+import androidx.annotation.Nullable;
 import androidx.annotation.RestrictTo;
 import androidx.core.content.ContextCompat;
 import lens24.sdk.R;
 import lens24.ui.ScanCardActivity;
 import lens24.ui.ScanCardRequest;
+import lens24.utils.IntentUtils;
 
 import static lens24.ui.ScanCardRequest.DEFAULT_ENABLE_VIBRATION;
 import static lens24.ui.ScanCardRequest.DEFAULT_GRAB_CARD_IMAGE;
@@ -25,7 +28,22 @@ public final class ScanCardIntent {
     public static final int RESULT_CODE_ERROR = Activity.RESULT_FIRST_USER;
 
     public static final String RESULT_CARD_DATA = "RESULT_CARD_DATA";
+
+    /**
+     * JPEG bytes of the scanned card when grab-card is enabled.
+     * Also written to {@link #RESULT_CARD_IMAGE_URI} for file-based consumers.
+     * Prefer reading this extra synchronously in {@link android.app.Activity#onActivityResult} so the
+     * cache file is still available if needed (same contract as Flutter / host plugins).
+     */
     public static final String RESULT_CARD_IMAGE = "RESULT_CARD_IMAGE";
+
+    /**
+     * Absolute path to a JPEG file in the host app cache directory containing the scanned card image.
+     * {@link ScanCardCallback} deletes the file after decoding. If you handle the result {@link Intent}
+     * directly, read the image synchronously in your result callback and delete the file when done.
+     */
+    public static final String RESULT_CARD_IMAGE_URI = "RESULT_CARD_IMAGE_URI";
+
     public static final String RESULT_CANCEL_REASON = "RESULT_CANCEL_REASON";
 
     public static final int BACK_PRESSED = 1;
@@ -40,6 +58,17 @@ public final class ScanCardIntent {
     public static final String KEY_SCAN_CARD_REQUEST = "lens24.ui.ScanCardActivity.SCAN_CARD_REQUEST";
 
     private ScanCardIntent() {
+    }
+
+    /**
+     * Reads the scanned card from a scan result {@link Intent}, or null if missing.
+     */
+    @Nullable
+    public static Card getCard(@Nullable Intent data) {
+        if (data == null) {
+            return null;
+        }
+        return IntentUtils.getParcelableExtra(data, RESULT_CARD_DATA, Card.class);
     }
 
     public final static class Builder {
@@ -62,7 +91,13 @@ public final class ScanCardIntent {
 
         private int mMainColor;
 
+        private boolean mMainColorArgbSet;
+
+        private int mMainColorArgb;
+
         private String mBottomHint;
+
+        private boolean mWatermarkEnabled;
 
         public Builder(Context context) {
             mContext = context;
@@ -144,6 +179,16 @@ public final class ScanCardIntent {
          */
         public Builder setMainColor(@ColorRes int mainColor) {
             mMainColor = mainColor;
+            mMainColorArgbSet = false;
+            return this;
+        }
+
+        /**
+         * Frame and accent color as a packed ARGB value (for example from Flutter {@code Color.value}).
+         */
+        public Builder setMainColorArgb(@ColorInt int argb) {
+            mMainColorArgbSet = true;
+            mMainColorArgb = argb;
             return this;
         }
 
@@ -157,8 +202,24 @@ public final class ScanCardIntent {
             return this;
         }
 
+        /**
+         * Shows an evaluation watermark on the scan UI. Default: <b>false</b>
+         */
+        public Builder setWatermarkEnabled(boolean enabled) {
+            mWatermarkEnabled = enabled;
+            return this;
+        }
+
         public Intent build() {
             Intent intent = new Intent(mContext, ScanCardActivity.class);
+            final int mainColor;
+            if (mMainColorArgbSet) {
+                mainColor = mMainColorArgb;
+            } else {
+                mainColor = ContextCompat.getColor(
+                        mContext,
+                        mMainColor == 0 ? R.color.lens24_primary_color : mMainColor);
+            }
             ScanCardRequest request = new ScanCardRequest(
                     mEnableVibration,
                     mScanExpirationDate,
@@ -167,8 +228,9 @@ public final class ScanCardIntent {
                     mHint,
                     mTitle,
                     mManualInputButton,
-                    ContextCompat.getColor(mContext, mMainColor == 0 ? R.color.lens24_primary_color : mMainColor),
-                    mBottomHint
+                    mainColor,
+                    mBottomHint,
+                    mWatermarkEnabled
             );
             intent.putExtra(KEY_SCAN_CARD_REQUEST, request);
 
