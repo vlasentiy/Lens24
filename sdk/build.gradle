@@ -74,6 +74,17 @@ dependencies {
     androidTestImplementation "androidx.test:runner:1.6.2"
 }
 
+def privateMavenProps = rootProject.file('private.properties')
+if (privateMavenProps.exists()) {
+    Properties mavenProps = new Properties()
+    privateMavenProps.withInputStream { mavenProps.load(it) }
+    mavenProps.each { name, value ->
+        if (value) {
+            project.ext.set(name, value)
+        }
+    }
+}
+
 mavenPublishing {
     coordinates("io.github.vlasentiy", "lens24", "4.0.0")
     signAllPublications()
