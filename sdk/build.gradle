@@ -75,7 +75,7 @@ dependencies {
 }
 
 mavenPublishing {
-    coordinates("io.github.vlasentiy", "lens24", "4.0.1")
+    coordinates("io.github.vlasentiy", "lens24", "4.0.0")
     signAllPublications()
     publishToMavenCentral()
 

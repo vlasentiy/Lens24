@@ -36,6 +36,7 @@ set_target_properties(crossplatform PROPERTIES
 target_compile_options(crossplatform PRIVATE
         -frtti -fexceptions
         -O3)
+target_compile_definitions(crossplatform PUBLIC EIGEN_MPL2_ONLY)
 
 target_include_directories(crossplatform
         PUBLIC
