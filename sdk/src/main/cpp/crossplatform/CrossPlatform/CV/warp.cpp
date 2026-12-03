@@ -3,7 +3,7 @@
 //  See the file "LICENSE.md" for the full license governing this code.
 //
 
-#include <Eigen>
+#include <Eigen/Dense>
 
 #include "warp.h"
 

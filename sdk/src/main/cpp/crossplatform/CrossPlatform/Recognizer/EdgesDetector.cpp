@@ -1,5 +1,5 @@
 
-#include <Eigen>
+#include <Eigen/Dense>
 
 #include "EdgesDetector.h"
 #include "canny.h"

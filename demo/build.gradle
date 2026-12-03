@@ -12,14 +12,15 @@ android {
         resourceConfigurations += ['en']
         multiDexEnabled = true
     }
+    def playStorePath = rootProject.findProperty('demoReleaseStoreFile')
     signingConfigs {
         debug
-        if (project.hasProperty('demoReleaseStoreFile')) {
+        if (playStorePath) {
             release {
-                storeFile rootProject.file(demoReleaseStoreFile)
-                storePassword demoReleaseStorePassword
-                keyAlias demoReleaseKeyAlias
-                keyPassword demoReleaseKeyPassword
+                storeFile rootProject.file(playStorePath)
+                storePassword rootProject.findProperty('demoReleaseStorePassword')
+                keyAlias rootProject.findProperty('demoReleaseKeyAlias')
+                keyPassword rootProject.findProperty('demoReleaseKeyPassword')
             }
         }
     }
@@ -29,10 +30,7 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             resValue 'string', "adUnitId", adUnitId
             resValue 'string', "adMobApiKey", adMobApiKey
-            // SDK showcase app: debug keystore unless demoRelease* is set in private.properties
-            signingConfig = project.hasProperty('demoReleaseStoreFile')
-                    ? signingConfigs.release
-                    : signingConfigs.debug
+            signingConfig = playStorePath ? signingConfigs.release : signingConfigs.debug
         }
         debug {
             minifyEnabled = false

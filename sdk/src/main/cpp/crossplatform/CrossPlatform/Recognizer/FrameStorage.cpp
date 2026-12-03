@@ -1,5 +1,5 @@
 
-#include <Eigen>
+#include <Eigen/Dense>
 
 #include "FrameStorage.h"
 #include "warp.h"
