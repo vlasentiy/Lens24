@@ -1,5 +1,11 @@
 # Change Log
 
+## Version 4.0.0 (2026-12-02)
+
+- Shared recognition core **v1.0.0** (synced from lens24-core); `EIGEN_MPL2_ONLY` in native builds.
+- Demo app UI refresh, Play signing guard, evaluation watermark APIs.
+- Maven Central `io.github.vlasentiy:lens24:4.0.0`; aligns with **lens24f 1.0.0**.
+
 ## Version 3.1.0 (2026-03-14)
 
 - Public `ScanCardIntent.Builder.setMainColorArgb(int)` for ARGB frame colors (Flutter/plugins).
