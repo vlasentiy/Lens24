@@ -18,3 +18,9 @@
 my-public-key.asc
 /demo/release/
 /demo/license.local.txt
+
+# Local core build overrides (see lens24-core.properties.example).
+/lens24-core.properties
+
+# Maintainer submodule / sync notes (local copy only).
+/doc/LENS24_CORE_SUBMODULE.md
