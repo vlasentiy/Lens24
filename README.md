@@ -15,14 +15,13 @@
 </p>
 
 <p align="center">
-  <img src="https://github.com/vlasentiy/assets/blob/main/lens24_example_1.gif" width="360" alt="Scan demo">
-  &nbsp;&nbsp;&nbsp;
-  <img src="https://github.com/vlasentiy/assets/blob/main/lens24_example_4.gif" width="360" alt="Scan demo">
+  <img src="https://github.com/vlasentiy/assets/blob/main/lens24-android-demo.gif" width="360" alt="Scan demo"> &nbsp;&nbsp;&nbsp;
 </p>
 
 ## Table of contents
 
 - [Overview](#overview)
+- [Flutter](#flutter)
 - [Features](#features)
 - [How it works](#how-it-works)
 - [Requirements](#requirements)
@@ -46,9 +45,15 @@ That matters in production:
 - **Payment-oriented output** — structured `Card` fields and checksum validation, not a blob of recognized text you must parse yourself.
 - **Purpose-built stack** — bundled native recognizer and scan UI, not a thin layer over platform text recognition.
 
-Typical integration: add a Maven dependency, request camera permission, launch `ScanCardIntent`, and handle the result with `ScanCardCallback` or `ActivityResult`.
+Typical integration for **native Android** apps: add a Maven dependency, request camera permission, launch `ScanCardIntent`, and handle the result with `ScanCardCallback` or `ActivityResult`.
 
 **Current version:** `4.0.0` (`io.github.vlasentiy:lens24`). The Maven Central badge above updates when the artifact is synced; until then, depend on `4.0.0` explicitly as in [Quick start](#quick-start).
+
+## Flutter
+
+For **Flutter** apps, use **[lens24f](https://github.com/vlasentiy/lens24f)** ([pub.dev](https://pub.dev/packages/lens24f)) instead of wiring this AAR yourself. The plugin uses this SDK on Android (Maven `io.github.vlasentiy:lens24:4.0.0`) and the [Lens24 iOS SDK](https://github.com/vlasentiy/Lens24_iOS), with one Dart API, offline license verification, and platform setup documented in the [integration guide](https://github.com/vlasentiy/lens24f/blob/main/doc/INTEGRATION.md).
+
+Native Android (Kotlin/Java) projects should follow [Quick start](#quick-start) below.
 
 ## Features
 
